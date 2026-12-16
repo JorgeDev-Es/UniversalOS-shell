@@ -54,11 +54,12 @@ if not TACIT_SUPER_RELEASE_WATCH then
     end)
 end
 
--- The same for Super with the mouse: dragging, resizing, the scratchpad button and Super + wheel produce no
--- key event, so the watcher above never sees them. Extra binds on these combinations send the interrupt;
--- Hyprland runs every bind on a combination, so the drag, resize and workspace binds still fire.
-for _, combo in ipairs({ "SUPER + mouse:272", "SUPER + mouse:273", "SUPER + mouse:274", "SUPER + mouse:275",
-                         "SUPER + mouse_up", "SUPER + mouse_down", "CTRL + SUPER + mouse_up", "CTRL + SUPER + mouse_down" }) do
+-- The same for Super with the mouse: the scratchpad button and Super + wheel produce no key event, so the
+-- watcher above never sees them; these binds send the interrupt. The drag and resize binds send it
+-- themselves (hyprland/keybinds.lua): once a drag starts Hyprland shadows every bind made after it on the
+-- same chord, so an extra bind here would never run.
+for _, combo in ipairs({ "SUPER + mouse:275", "SUPER + mouse_up", "SUPER + mouse_down",
+                         "CTRL + SUPER + mouse_up", "CTRL + SUPER + mouse_down" }) do
     hl.bind(combo, hl.dsp.global("quickshell:searchToggleReleaseInterrupt"))
 end
 
@@ -78,15 +79,17 @@ hl.bind("Escape", hl.dsp.global("quickshell:islandCollapse"),
     { non_consuming = true, description = "Shell: Close the notch" })
 
 -- Super + Space -> the notch's sheet, with the keyboard: arrows over the rows, Enter does what
--- a click does, Esc closes. Nothing binds this combination upstream.
-hl.bind("SUPER + Space", hl.dsp.exec_cmd("qs -p $TACIT_SHELL ipc call island open"), { description = "Shell: Open the notch" })
+-- a click does, Esc or Super + Space again closes. Nothing binds this combination upstream.
+hl.bind("SUPER + Space", hl.dsp.exec_cmd("qs -p $TACIT_SHELL ipc call island toggle"), { description = "Shell: Open the notch" })
 
 -- Super + Shift + Space -> Ask in the notch: a quick Claude chat (the screen, a window, a file)
 hl.bind("SUPER + SHIFT + Space", hl.dsp.global("quickshell:islandAsk"), { description = "Shell: Ask Claude in the notch" })
 
 -- Flow: hold to dictate anywhere, tap twice for hands-free (services/Dictation.qml, ~/.local/bin/flowd).
--- The Copilot key sends Super+Shift+F23.
-hl.bind("SUPER + SHIFT + F23", hl.dsp.global("quickshell:flowHold"), { description = "Flow: hold to dictate" })
+-- The Copilot key sends Super+Shift+F23. Settings > Keyboard & touchpad > Dictation key puts it on another key:
+-- TACIT_FLOW_KEY, in a block of its own in custom/variables.lua (read before this file), here and in the flow submap.
+local FLOW_KEY = type(TACIT_FLOW_KEY) == "string" and TACIT_FLOW_KEY ~= "" and TACIT_FLOW_KEY or "SUPER + SHIFT + F23"
+hl.bind(FLOW_KEY, hl.dsp.global("quickshell:flowHold"), { description = "Flow: hold to dictate" })
 
 -- While Flow listens or writes, the shell enters this submap: Esc cancels and goes no further (a
 -- plain Esc would also reach the app, and in Claude Code it stops a running turn). The shell
@@ -97,7 +100,7 @@ hl.define_submap("flow", function()
         hl.dispatch(hl.dsp.global("quickshell:flowCancel"))
         hl.dispatch(hl.dsp.submap("reset"))
     end, { description = "Flow: cancel" })
-    hl.bind("SUPER + SHIFT + F23", hl.dsp.global("quickshell:flowHold"), { description = "Flow: hold to dictate" }) -- # [hidden] (the same key inside the flow submap)
+    hl.bind(FLOW_KEY, hl.dsp.global("quickshell:flowHold"), { description = "Flow: hold to dictate" }) -- # [hidden] (the same key inside the flow submap)
 end)
 
 -- Alt + Tab -> the window switcher: the workspace overview with a ring on the window you were in before; Tab and
