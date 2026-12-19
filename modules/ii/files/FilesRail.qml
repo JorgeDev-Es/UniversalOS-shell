@@ -5,7 +5,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
-import Tacit.Kit as K
+import UniversalOS.Kit as K
 
 /**
  * The rail: places, then the trash at its foot. Rows say where you are and take you there.

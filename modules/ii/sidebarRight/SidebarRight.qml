@@ -7,7 +7,7 @@ import Quickshell.Io
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
-import Tacit.Kit
+import UniversalOS.Kit
 
 Scope {
     id: root

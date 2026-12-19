@@ -1,6 +1,6 @@
 import QtQuick
 import qs.services
-import Tacit.Kit as K
+import UniversalOS.Kit as K
 
 /**
  * Renaming many at once, as the docked panel's face (kit v0, "A task on the selection"): replace a piece of text in

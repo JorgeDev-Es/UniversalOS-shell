@@ -12,7 +12,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Bluetooth
-import Tacit.Kit
+import UniversalOS.Kit
 import qs.modules.ii.sidebarRight.bluetoothDevices
 import qs.modules.ii.sidebarRight.vpn
 import qs.modules.ii.sidebarRight.nightLight

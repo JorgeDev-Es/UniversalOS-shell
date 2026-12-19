@@ -6,7 +6,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.tacit
-import Tacit.Kit as K
+import UniversalOS.Kit as K
 
 /**
  * The Columns view (kit v0, "View controls"): the hierarchy. One column per folder from the root place (Home, or /)

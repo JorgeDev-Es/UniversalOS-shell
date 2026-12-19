@@ -10,7 +10,7 @@ import Quickshell.Widgets
 import qs
 import qs.services
 import qs.modules.common
-import Tacit.Kit as K
+import UniversalOS.Kit as K
 import Qt5Compat.GraphicalEffects
 import qs.modules.common.functions
 import qs.modules.common.widgets

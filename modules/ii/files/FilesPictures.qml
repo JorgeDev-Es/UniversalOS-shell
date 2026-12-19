@@ -7,7 +7,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.tacit
-import Tacit.Kit as K
+import UniversalOS.Kit as K
 
 /**
  * A folder of pictures in the grid: each picture at its own shape in rows about 200 high (times the grid's size),

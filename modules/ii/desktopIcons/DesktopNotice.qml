@@ -1,6 +1,6 @@
 import QtQuick
 import qs.modules.common
-import Tacit.Kit as K
+import UniversalOS.Kit as K
 
 /**
  * The line above the dock that says what just happened ("Moved Budget 2027.xlsx to the trash") and offers Undo:

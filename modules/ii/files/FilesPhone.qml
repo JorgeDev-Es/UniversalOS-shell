@@ -4,7 +4,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import Tacit.Kit as K
+import UniversalOS.Kit as K
 
 /**
  * The phone's page in Files (the rail's "Your phone" under Devices): where a phone is connected the first time, and

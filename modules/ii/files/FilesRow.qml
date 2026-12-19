@@ -5,7 +5,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
-import Tacit.Kit as K
+import UniversalOS.Kit as K
 
 /**
  * One file or folder as a line, drawn by the kit's ListRow: its kind (or the picture itself),

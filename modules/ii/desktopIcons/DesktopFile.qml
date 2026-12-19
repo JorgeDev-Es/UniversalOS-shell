@@ -1,7 +1,7 @@
 import QtQuick
 import qs.services
 import qs.modules.common
-import Tacit.Kit as K
+import UniversalOS.Kit as K
 
 /**
  * One Desktop file: its tag and the pointer on it. A press selects (Ctrl adds, Shift extends), a drag moves the

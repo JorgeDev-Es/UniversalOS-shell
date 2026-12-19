@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import qs.modules.common
 import qs.modules.common.widgets
-import Tacit.Kit as K
+import UniversalOS.Kit as K
 
 /**
  * One Desktop file as a tag: the notch's pill, with its kind (a symbol, or a small picture of the file) and

@@ -6,7 +6,7 @@ import Quickshell.Wayland
 import qs
 import qs.services
 import qs.modules.common
-import Tacit.Kit as K
+import UniversalOS.Kit as K
 
 /**
  * The Desktop folder's files as tags on the desktop. A layer of its own just above the wallpaper, so the
