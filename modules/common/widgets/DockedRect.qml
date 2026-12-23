@@ -33,6 +33,11 @@ Item {
     property bool floating: false
     property bool interactive: true
     property bool shadowEnabled: true
+    property var optics: Appearance.liquidGlass.panelOptics
+    property Item backdropSource: null
+    property ShaderEffectSource backdropEffect: null
+    property bool backdropLive: false
+    property real backdropSync: 0
     // A rounded hole through the body, in this item's frame (the sign-in's page window shows through it, under the
     // notch: IslandContent). Zero size: none.
     property rect hole: Qt.rect(0, 0, 0, 0)
@@ -172,6 +177,11 @@ Item {
         visible: root.useFloatingGlass
         color: root.color
         radius: root.br
+        optics: root.optics
+        backdropSource: root.backdropSource
+        backdropEffect: root.backdropEffect
+        backdropLive: root.backdropLive
+        backdropSync: root.backdropSync
         interactive: root.interactive
         shadowEnabled: root.shadowEnabled
     }

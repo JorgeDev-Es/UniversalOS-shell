@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
 import QtQuick
@@ -200,18 +201,53 @@ Slider {
         }
     }
 
-    handle: Rectangle {
+    handle: Item {
         id: handle
+        readonly property bool glassMode: Appearance?.liquidGlass.enabled ?? false
+        readonly property real glassW: root.pressed ? 36 : 26
+        readonly property real glassH: root.pressed ? 24 : 18
 
-        implicitWidth: root.handleWidth
-        implicitHeight: root.handleHeight
-        x: root.leftPadding + (root.visualPosition * root.effectiveDraggingWidth) - (root.handleWidth / 2)
+        implicitWidth: glassMode ? glassW : root.handleWidth
+        implicitHeight: glassMode ? glassH : root.handleHeight
+        x: root.leftPadding + (root.visualPosition * root.effectiveDraggingWidth) - (implicitWidth / 2)
         anchors.verticalCenter: parent.verticalCenter
-        radius: Appearance.rounding.full
-        color: root.handleColor
 
         Behavior on implicitWidth {
             animation: Appearance?.animation.elementMoveFast.numberAnimation.createObject(this)
+        }
+        Behavior on implicitHeight {
+            animation: Appearance?.animation.elementMoveFast.numberAnimation.createObject(this)
+        }
+
+        // gentpan/liquidglass Pattern B: gentle refractive glass lens while pressed/dragged
+        LiquidGlassLens {
+            anchors.fill: parent
+            visible: handle.glassMode && root.pressed
+            sourceItem: background
+            live: true
+            optics: Appearance.liquidGlass.sliderOptics
+            radius: height / 2
+            tintColor: ColorUtils.transparentize("#ffffff", 0.84)
+            rimColor: Appearance.liquidGlass.rimPrimary
+            shadowEnabled: true
+            shadowBlur: 14
+            shadowOffset: Qt.vector2d(0, 3)
+            useExplicitOffset: true
+            sourceOffsetX: handle.x - background.x
+            sourceOffsetY: handle.y - background.y
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Appearance.rounding.full
+            opacity: handle.glassMode && root.pressed ? 0.12 : 1.0
+            color: handle.glassMode ? "#ffffff" : root.handleColor
+            border.width: handle.glassMode ? 1 : 0
+            border.color: handle.glassMode ? Appearance.liquidGlass.rimPrimary : "transparent"
+
+            Behavior on opacity {
+                NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+            }
         }
 
         StyledToolTip {

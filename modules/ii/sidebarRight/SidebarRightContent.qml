@@ -330,6 +330,7 @@ Item {
         ["screenSnip", screenSnipComp, ""],
         ["colorPicker", colorPickerComp, ""],
         ["darkMode", darkModeComp, ""],
+        ["glassTone", liquidGlassToneComp, ""],
         ["powerProfiles", powerProfilesComp, ""],
         ["osk", oskComp, ""],
         ["wallpaper", wallpaperComp, ""]
@@ -792,6 +793,19 @@ Item {
                     }
 
                     IconButton {
+                        visible: Appearance.liquidGlass.enabled
+                        symbol: Appearance.liquidGlass.isDark ? "light_mode" : "dark_mode"
+                        label: Appearance.liquidGlass.isDark
+                            ? Translation.tr("Switch Liquid Glass to Light")
+                            : Translation.tr("Switch Liquid Glass to Dark")
+                        tip: Appearance.liquidGlass.isDark
+                            ? Translation.tr("Light Glass")
+                            : Translation.tr("Dark Glass")
+                        onActivated: {
+                            Config.options.appearance.liquidGlassTone = Appearance.liquidGlass.isDark ? "light" : "dark";
+                        }
+                    }
+                    IconButton {
                         symbol: "settings"
                         label: Translation.tr("Settings")
                         tip: Translation.tr("Settings")
@@ -902,10 +916,11 @@ Item {
                 LiquidGlassSurface {
                     anchors.fill: parent
                     visible: Appearance.liquidGlass.enabled
+                    optics: Appearance.liquidGlass.panelOptics
                     radius: submenuCard.radius
-                    color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.10)
-                    shadowBlur: 20
-                    shadowOffset: Qt.vector2d(0, 6)
+                    color: Appearance.colors.colPanelFrost
+                    shadowBlur: 24
+                    shadowOffset: Qt.vector2d(0, 8)
                 }
 
                 Behavior on y {
@@ -1085,7 +1100,6 @@ Item {
         spacing: Kit.tokens.space.s
 
         Symbol {
-            visible: !Appearance.liquidGlass.enabled
             text: line.glyph
             size: Kit.tokens.icon.row
             color: Tacit.inkMain
@@ -1103,24 +1117,21 @@ Item {
             id: glassCapsule
             visible: Appearance.liquidGlass.enabled
             Layout.fillWidth: true
-            implicitHeight: 38
+            implicitHeight: 34
             activeFocusOnTab: true
             readonly property bool keyboardFocus: glassCapsule.activeFocus
                 && (glassCapsule.focusReason === Qt.TabFocusReason
                     || glassCapsule.focusReason === Qt.BacktabFocusReason
                     || glassCapsule.focusReason === Qt.ShortcutFocusReason)
             readonly property real clamped: Math.max(0, Math.min(1, line.value))
-            readonly property real fillWidth: height + (width - height) * clamped
+            readonly property real thumbW: glassDragArea.pressed ? 38 : 28
+            readonly property real thumbH: glassDragArea.pressed ? 24 : 18
+            readonly property real thumbTravel: Math.max(1, width - thumbW)
+            readonly property real thumbX: clamped * thumbTravel
+            readonly property real fillWidth: Math.max(10, thumbX + thumbW * 0.5)
 
             Accessible.role: Accessible.Slider
             Accessible.name: line.label
-
-            scale: glassDragArea.pressed ? 0.985 : 1.0
-            Behavior on scale {
-                Anim {
-                    type: Anim.FastSpatial
-                }
-            }
 
             Keys.onPressed: event => {
                 Kit.focusVisible = true;
@@ -1133,69 +1144,83 @@ Item {
                 }
             }
 
-            Rectangle {
+            // gentpan/liquidglass lg-slider: sleek crystal track + glowing accent fill
+            Item {
+                id: glassTrackSource
                 anchors.fill: parent
-                radius: height / 2
-                color: Appearance.liquidGlass.sliderTrack
-                border.width: 1
-                border.color: glassDragArea.containsMouse ? Appearance.liquidGlass.rimPrimary : Appearance.liquidGlass.pillBorder
-            }
-
-            Rectangle {
-                id: glassFill
-                x: 0
-                y: 0
-                height: parent.height
-                width: glassCapsule.fillWidth
-                radius: height / 2
-                color: Appearance.liquidGlass.sliderFill
-
-                Behavior on width {
-                    enabled: !glassDragArea.pressed
-                    SmoothedAnimation {
-                        velocity: Appearance.animation.elementMoveFast.velocity
-                    }
-                }
 
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.leftMargin: parent.height * 0.35
-                    anchors.rightMargin: parent.height * 0.35
-                    anchors.topMargin: 1
-                    height: 1
-                    color: Appearance.liquidGlass.innerGlow
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 10
+                    radius: 5
+                    color: Appearance.liquidGlass.sliderTrack
+                    border.width: 1
+                    border.color: glassDragArea.containsMouse ? Appearance.liquidGlass.rimPrimary : Appearance.liquidGlass.pillBorder
+
+                    Rectangle {
+                        id: glassFill
+                        x: 0
+                        y: 0
+                        height: parent.height
+                        width: Math.min(parent.width, glassCapsule.fillWidth)
+                        radius: height / 2
+                        color: Appearance.liquidGlass.sliderFill
+
+                        Behavior on width {
+                            enabled: !glassDragArea.pressed
+                            SmoothedAnimation {
+                                velocity: Appearance.animation.elementMoveFast.velocity
+                            }
+                        }
+                    }
                 }
             }
 
+            // Apple Liquid Glass thumb: pure white capsule at rest, morphs into a
+            // refractive crystal LiquidGlassLens while pressed/dragged
             Item {
-                width: glassCapsule.height
-                height: glassCapsule.height
-                Symbol {
-                    anchors.centerIn: parent
-                    text: line.glyph
-                    size: Kit.tokens.icon.row
-                    color: Appearance.m3colors.m3surfaceContainerLowest
-                }
-            }
+                id: glassThumb
+                x: glassCapsule.thumbX
+                y: (glassCapsule.height - height) / 2
+                width: glassCapsule.thumbW
+                height: glassCapsule.thumbH
 
-            StyledText {
-                anchors.right: parent.right
-                anchors.rightMargin: 14
-                anchors.verticalCenter: parent.verticalCenter
-                text: `${Math.round(glassCapsule.clamped * 100)}%`
-                font.family: Appearance.font.family.numbers
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                font.weight: Font.Medium
-                color: glassCapsule.fillWidth > glassCapsule.width - 48
-                    ? Appearance.m3colors.m3surfaceContainerLowest
-                    : Tacit.inkMain
+                Behavior on width { Anim { type: Anim.FastSpatial } }
+                Behavior on height { Anim { type: Anim.FastSpatial } }
+
+                LiquidGlassLens {
+                    anchors.fill: parent
+                    visible: glassDragArea.pressed
+                    sourceItem: glassTrackSource
+                    live: true
+                    optics: Appearance.liquidGlass.sliderOptics
+                    radius: height / 2
+                    tintColor: ColorUtils.transparentize("#ffffff", 0.86)
+                    rimColor: Appearance.liquidGlass.rimPrimary
+                    shadowEnabled: true
+                    shadowBlur: 14
+                    shadowOffset: Qt.vector2d(0, 3)
+                    useExplicitOffset: true
+                    sourceOffsetX: glassThumb.x
+                    sourceOffsetY: glassThumb.y
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: height / 2
+                    opacity: glassDragArea.pressed ? 0.14 : 1.0
+                    color: "#ffffff"
+                    border.width: 1
+                    border.color: Appearance.liquidGlass.rimPrimary
+                    Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                }
             }
 
             FocusRing {
                 shown: glassCapsule.keyboardFocus
-                corner: glassCapsule.height / 2
+                corner: 12
             }
 
             MouseArea {
@@ -1205,8 +1230,8 @@ Item {
                 preventStealing: true
                 cursorShape: pressed ? Qt.ClosedHandCursor : Qt.PointingHandCursor
                 function pushX(mx) {
-                    const span = Math.max(1, width - height);
-                    const v = Math.max(0, Math.min(1, (mx - height * 0.5) / span));
+                    const span = Math.max(1, width - glassCapsule.thumbW);
+                    const v = Math.max(0, Math.min(1, (mx - glassCapsule.thumbW * 0.5) / span));
                     line.moved(v);
                 }
                 onPressed: mouse => pushX(mouse.x)
@@ -1220,6 +1245,17 @@ Item {
                     wheel.accepted = true;
                 }
             }
+        }
+
+        StyledText {
+            visible: Appearance.liquidGlass.enabled
+            Layout.minimumWidth: 36
+            horizontalAlignment: Text.AlignRight
+            text: `${Math.round(glassCapsule.clamped * 100)}%`
+            font.family: Appearance.font.family.numbers
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            font.weight: Font.Medium
+            color: Tacit.inkSec
         }
     }
 
@@ -1306,8 +1342,15 @@ Item {
         // Being carried draws the pill out (the ghost carries its shape); state drives
         // it, not an imperative restore, so a stolen grab heals too.
         opacity: root.dragging && root.dragTarget === pill.pillId ? 0.3 : 1
-        scale: pill.down ? 0.91 : 1.0
-        Behavior on scale { Anim { type: Anim.FastSpatial } }
+        // gentpan/liquidglass lg-button press squish: slightly wider and shorter on press
+        transform: Scale {
+            origin.x: pill.width / 2
+            origin.y: pill.height / 2
+            xScale: pill.down ? 1.04 : 1.0
+            yScale: pill.down ? 0.94 : 1.0
+            Behavior on xScale { Anim { type: Anim.FastSpatial } }
+            Behavior on yScale { Anim { type: Anim.FastSpatial } }
+        }
         colBackground: root.colPillOff
         colBackgroundHover: root.colPillOffHover
         colBackgroundToggled: root.colPillOn
@@ -1567,6 +1610,10 @@ Item {
     Component {
         id: darkModeComp
         DarkModeToggle {}
+    }
+    Component {
+        id: liquidGlassToneComp
+        LiquidGlassToneToggle {}
     }
     Component {
         id: powerProfilesComp

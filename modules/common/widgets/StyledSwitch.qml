@@ -1,5 +1,6 @@
 import qs.modules.common
 import qs.modules.common.functions
+import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
@@ -23,81 +24,180 @@ Switch {
     // as RippleButton uses for the same thing.
     opacity: root.enabled ? 1 : 0.4
 
+    readonly property bool glassMode: Appearance?.liquidGlass.enabled ?? false
+
+    // Harmonic spring state (gentpan/liquidglass createSpring: fixed 1/120s sub-steps):
+    // travelPos in [0, 1] with velocity for horizontal stretch; pressProg in [0, 1] for
+    // press-to-glass morph & squish (solid at rest, refractive glass lens while pressed).
+    property real travelPos: root.checked ? 1.0 : 0.0
+    property real travelVel: 0.0
+    property real pressProg: 0.0
+    property real pressVel: 0.0
+    readonly property real travelTarget: root.checked ? 1.0 : 0.0
+    readonly property real pressTarget: (root.pressed || root.down) ? 1.0 : 0.0
+
+    onTravelTargetChanged: if (glassMode) springAnim.running = true
+    onPressTargetChanged: if (glassMode) springAnim.running = true
+
+    FrameAnimation {
+        id: springAnim
+        running: false
+        onTriggered: {
+            const kTravel = Appearance.liquidGlass.spring.travelStiffness;
+            const dTravel = Appearance.liquidGlass.spring.travelDamping;
+            const kPress = Appearance.liquidGlass.spring.pressStiffness;
+            const dPress = Appearance.liquidGlass.spring.pressDamping;
+
+            let rem = Math.min(0.1, Math.max(frameTime, 1 / 240));
+            let x = root.travelPos;
+            let vx = root.travelVel;
+            let p = root.pressProg;
+            let vp = root.pressVel;
+            const tx = root.travelTarget;
+            const tp = root.pressTarget;
+
+            while (rem > 1e-6) {
+                const dt = Math.min(1 / 120, rem);
+                vx += (-kTravel * (x - tx) - dTravel * vx) * dt;
+                x += vx * dt;
+                vp += (-kPress * (p - tp) - dPress * vp) * dt;
+                p += vp * dt;
+                rem -= dt;
+            }
+
+            const settledX = Math.abs(vx) < 0.005 && Math.abs(x - tx) < 0.002;
+            const settledP = Math.abs(vp) < 0.005 && Math.abs(p - tp) < 0.002;
+            if (settledX) {
+                x = tx;
+                vx = 0;
+            }
+            if (settledP) {
+                p = tp;
+                vp = 0;
+            }
+            root.travelPos = x;
+            root.travelVel = vx;
+            root.pressProg = Math.max(0, Math.min(1.2, p));
+            root.pressVel = vp;
+            if (settledX && settledP)
+                springAnim.running = false;
+        }
+    }
+
     PointingHandInteraction {
         cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
     }
 
-    background: Rectangle {
+    background: Item {
+        id: trackHost
         width: parent.width
         height: parent.height
-        radius: Appearance?.rounding.full ?? 9999
-        color: root.checked ? root.activeColor : (Appearance?.liquidGlass.enabled ? Appearance.liquidGlass.sliderTrack : root.inactiveColor)
 
+        // Padded surface captured by the refractive glass lens when pressed so the lens
+        // can grow beyond the track edges without clipping refraction samples.
         Rectangle {
+            id: trackBg
             anchors.fill: parent
-            radius: parent.radius
-            color: "transparent"
-            border.width: 1
-            border.color: Appearance?.liquidGlass.enabled
-                ? (root.checked ? Appearance.liquidGlass.pillBorderActive : Appearance.liquidGlass.pillBorder)
-                : (root.checked ? Qt.rgba(1, 1, 1, 0.06) : root.trackBorderOff)
-        }
+            radius: Appearance?.rounding.full ?? 9999
+            color: root.glassMode
+                ? ColorUtils.mix(root.activeColor, Appearance.liquidGlass.sliderTrack, Math.max(0, Math.min(1, root.travelPos)))
+                : (root.checked ? root.activeColor : root.inactiveColor)
 
-        Behavior on color {
-            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: "transparent"
+                border.width: 1
+                border.color: root.glassMode
+                    ? (root.checked ? Appearance.liquidGlass.pillBorderActive : Appearance.liquidGlass.pillBorder)
+                    : (root.checked ? Qt.rgba(1, 1, 1, 0.06) : root.trackBorderOff)
+            }
+
+            Behavior on color {
+                enabled: !root.glassMode
+                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+            }
         }
     }
 
-    indicator: Rectangle {
-        readonly property real thumbSize: 26 * root.scale
+    indicator: Item {
+        id: thumbHost
+        readonly property real baseSize: 26 * root.scale
         readonly property real pad: 2 * root.scale
-        readonly property real stretchExtra: (Appearance?.liquidGlass.enabled ? 8 : 4) * root.scale
-        readonly property bool stretched: root.pressed || root.down
+        readonly property real p: root.glassMode ? Math.max(0, Math.min(1, root.pressProg)) : ((root.pressed || root.down) ? 1 : 0)
+        readonly property real stretch: root.glassMode
+            ? Math.min(10 * root.scale, Math.abs(root.travelVel) * 1.6 * root.scale)
+            : ((root.pressed || root.down) ? 4 * root.scale : 0)
 
-        width: stretched
-            ? thumbSize + stretchExtra
-            : thumbSize
-        height: thumbSize
-        radius: Appearance.rounding.full
+        // gentpan/liquidglass: solid capsule at rest, grows & squishes into a refractive lens on press
+        width: root.glassMode
+            ? (baseSize + baseSize * 0.48 * p + stretch)
+            : (baseSize + stretch)
+        height: root.glassMode
+            ? Math.max(baseSize * 0.85, baseSize + baseSize * 0.34 * p - stretch * 0.2)
+            : baseSize
 
-        color: {
-            const base = root.checked ? root.thumbColor : root.thumbColorOff;
-            return (Appearance?.liquidGlass.enabled && stretched)
-                ? ColorUtils.transparentize(base, 0.25)
-                : base;
-        }
-        border.width: Appearance?.liquidGlass.enabled ? 1 : 0
-        border.color: Appearance?.liquidGlass.enabled ? Appearance.liquidGlass.rimPrimary : "transparent"
+        readonly property real leftCenter: pad + baseSize / 2
+        readonly property real rightCenter: root.width - pad - baseSize / 2
+        readonly property real centerX: root.glassMode
+            ? (leftCenter + (rightCenter - leftCenter) * root.travelPos)
+            : (root.checked ? (root.width - width / 2 - pad) : (pad + width / 2))
 
-        layer.enabled: true
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowColor: Qt.rgba(0, 0, 0, 0.55)
-            shadowVerticalOffset: 2
-            shadowHorizontalOffset: 0
-            shadowBlur: 0.4
-        }
+        x: centerX - width / 2
+        y: (root.height - height) / 2
 
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.left: parent.left
-        anchors.leftMargin: root.checked
-            ? (stretched
-                ? parent.width - width - pad - stretchExtra
-                : parent.width - width - pad)
-            : pad
-
-        Behavior on anchors.leftMargin {
+        Behavior on x {
+            enabled: !root.glassMode
             NumberAnimation {
-                duration: 320
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.42, 1.5, 0.28, 0.95, 1, 1]
+                duration: 240
+                easing.type: Easing.OutCubic
             }
         }
         Behavior on width {
+            enabled: !root.glassMode
             NumberAnimation {
-                duration: 160
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: [0.42, 1.5, 0.28, 0.95, 1, 1]
+                duration: 140
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        // Refractive Liquid Glass lens active while pressed/morphing (bends live track underneath)
+        LiquidGlassLens {
+            anchors.fill: parent
+            visible: root.glassMode && thumbHost.p > 0.01
+            opacity: thumbHost.p
+            sourceItem: trackHost
+            live: true
+            optics: Appearance.liquidGlass.switchOptics
+            refraction: Appearance.liquidGlass.switchOptics.refraction * root.scale
+            specularWidth: Math.max(1.0, Appearance.liquidGlass.switchOptics.specularWidth * root.scale)
+            radius: height / 2
+            tintColor: ColorUtils.transparentize(root.checked ? root.thumbColor : root.thumbColorOff, 0.82)
+            rimColor: Appearance.liquidGlass.rimPrimary
+            shadowEnabled: true
+            shadowBlur: 14
+            shadowOffset: Qt.vector2d(0, 3)
+            useExplicitOffset: true
+            sourceOffsetX: thumbHost.x
+            sourceOffsetY: thumbHost.y
+        }
+
+        // Solid thumb at rest, fading out smoothly as the refractive glass lens takes over
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            opacity: root.glassMode ? (1.0 - thumbHost.p * 0.92) : 1.0
+            color: root.glassMode ? "#ffffff" : (root.checked ? root.thumbColor : root.thumbColorOff)
+            border.width: root.glassMode ? 1 : 0
+            border.color: root.glassMode ? Appearance.liquidGlass.rimPrimary : "transparent"
+
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: Appearance.liquidGlass.shadow
+                shadowVerticalOffset: 2
+                shadowHorizontalOffset: 0
+                shadowBlur: 0.35
             }
         }
     }

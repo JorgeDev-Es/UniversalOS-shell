@@ -27,7 +27,9 @@
 -- tacit_glass() applies it, so the threshold follows the frost instead of staying at the
 -- 0.64 the comment used to name. At scale 1 it is 0.73, not 0.64.
 -- colPanelFrost in Liquid Glass mode is 0.66 alpha on dark wallpapers, scaled up on bright ones.
-local frost_ignore_alpha = ((tacit_glass and tacit_glass(0.66)) or 0.66) - 0.03
+-- Lower ignore_alpha so crystal-clear Apple Liquid Glass panels (~0.28 alpha) receive full
+-- compositor blur while exterior shadow margins (alpha = 0) stay unblurred.
+local frost_ignore_alpha = 0.14
 hl.layer_rule({ match = { namespace = "quickshell:island" },            blur = true, ignore_alpha = frost_ignore_alpha })
 -- no_anim: these three draw their own edge reveal (caelestia's model, see
 -- shell-fusion-motion-plan.md). Left on layersIn they would get Hyprland's popin on

@@ -1,7 +1,9 @@
 #version 440
-// iOS 27 Liquid Glass surface fragment shader: analytical rounded-box SDF with
-// directional Fresnel specular bevels, prismatic edge refraction, volumetric depth,
-// and an interactive liquid caustic highlight.
+// Apple Liquid Glass surface fragment shader (gentpan/liquidglass optical model):
+// analytical rounded-box SDF & exact outward normal, Snell's-law squircle dome
+// bezel profile h(s) = (1 - (1 - s)^k)^(1/k), prismatic R/G/B bezel dispersion,
+// curved crystal dome sheen, and crisp two-tier directional specular rim with
+// far-side counter-reflection. Keeps interior alpha >= 0.22 for Hyprland blur.
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 
@@ -16,9 +18,15 @@ layout(std140, binding = 0) uniform buf {
     vec4 chromaColor;
     vec4 counterColor;
     vec4 depthColor;
-    vec2 lightPos;
-    float rimWidth;
-    float lensStrength;
+    vec2 lightPos;      // normalized pointer position for subtle interactive caustic
+    float rimWidth;     // specularWidth in px (crisp rim line; soft glow extends 5x)
+    float lensStrength; // master optical intensity multiplier (default 1.0)
+    float bezel;        // curved-rim share of half short side (0.3..1.0)
+    float curvature;    // squircle exponent k (2 circular, 4 squircle, 2.5 rod)
+    float ior;          // index of refraction (default 1.5)
+    float chroma;       // chromatic dispersion strength (0..0.3)
+    float specular;     // directional rim highlight strength (0..1)
+    float lightAngle;   // light direction in radians (default -120 deg)
 };
 
 float sdRoundedBox(vec2 p, vec2 b, vec4 rad) {
@@ -29,6 +37,40 @@ float sdRoundedBox(vec2 p, vec2 b, vec4 rad) {
     r = clamp(r, 0.0, maxR);
     vec2 q = abs(p) - b + vec2(r);
     return min(max(q.x, q.y), 0.0) + length(max(q, vec2(0.0))) - r;
+}
+
+vec2 sdRoundedBoxNormal(vec2 p, vec2 b, vec4 rad) {
+    float maxR = max(min(b.x, b.y), 0.0);
+    float r = (p.x >= 0.0)
+        ? ((p.y >= 0.0) ? rad.y : rad.x)
+        : ((p.y >= 0.0) ? rad.w : rad.z);
+    r = clamp(r, 0.0, maxR);
+    vec2 sgn = vec2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+    vec2 q = abs(p) - b + vec2(r);
+    vec2 n;
+    if (q.x > 0.0 && q.y > 0.0) {
+        n = q / max(length(q), 1e-6);
+    } else if (q.x > q.y) {
+        n = vec2(1.0, 0.0);
+    } else {
+        n = vec2(0.0, 1.0);
+    }
+    return n * sgn;
+}
+
+// Normalised Snell's-law lateral bend m(s) in [0, 1] for s = inset / bezelPx.
+float snellProfile(float s, float k, float nIor) {
+    if (s >= 1.0)
+        return 0.0;
+    float u = clamp(1.0 - s, 1e-5, 1.0);
+    float a = pow(u, k);
+    float oneMinusA = max(1.0 - a, 1e-6);
+    float slope = pow(u, k - 1.0) * pow(oneMinusA, (1.0 / k) - 1.0);
+    float theta = atan(slope);
+    float refracted = asin(clamp(sin(theta) / max(nIor, 1.01), -0.9999, 0.9999));
+    float bend = tan(max(theta - refracted, 0.0));
+    float maxBend = sqrt(max(nIor * nIor - 1.0, 1e-4));
+    return clamp(bend / maxBend, 0.0, 1.0);
 }
 
 void main() {
@@ -44,49 +86,66 @@ void main() {
         return;
     }
 
-    vec2 grad = vec2(
-        sdRoundedBox(p + vec2(0.75, 0.0), halfSize, radii) - sdRoundedBox(p - vec2(0.75, 0.0), halfSize, radii),
-        sdRoundedBox(p + vec2(0.0, 0.75), halfSize, radii) - sdRoundedBox(p - vec2(0.0, 0.75), halfSize, radii)
-    );
-    float gradLen = length(grad);
-    vec2 n = gradLen > 1e-5 ? grad / gradLen : vec2(0.0, -1.0);
-
+    vec2 n = sdRoundedBoxNormal(p, halfSize, radii);
     float edgeDist = max(-d, 0.0);
+
+    // Mask out docked edges so coves/flush seams never draw a bright specular border
     float edgeMask = 1.0;
     edgeMask *= mix(smoothstep(0.0, 4.0, halfSize.x + p.x), 1.0, freeEdges.x);
     edgeMask *= mix(smoothstep(0.0, 4.0, halfSize.y + p.y), 1.0, freeEdges.y);
     edgeMask *= mix(smoothstep(0.0, 4.0, halfSize.x - p.x), 1.0, freeEdges.z);
     edgeMask *= mix(smoothstep(0.0, 4.0, halfSize.y - p.y), 1.0, freeEdges.w);
 
-    // 1. Volumetric translucent glass body
-    vec3 rgb = mix(bodyColor.rgb, depthColor.rgb, smoothstep(0.5, 1.0, uv.y) * 0.18 * depthColor.a);
-    float topSheen = exp(-uv.y * 3.4) * 0.14 * lensStrength;
-    rgb += rimColor.rgb * topSheen;
+    // 1. Snell's-law squircle dome bezel profile
+    float bezelPx = max(0.5, clamp(bezel, 0.05, 1.0) * min(halfSize.x, halfSize.y));
+    float s = edgeDist / bezelPx;
+    float k = max(curvature, 1.5);
+    float nIor = max(ior, 1.05);
+    float m = snellProfile(s, k, nIor);
 
-    // 2. Interactive liquid specular caustic glide
+    // 2. Crystal translucent glass body + curved upper dome reflection + subtle lower depth
+    vec3 rgb = mix(bodyColor.rgb, depthColor.rgb, smoothstep(0.55, 1.0, uv.y) * 0.24 * depthColor.a);
+    float topArc = exp(-uv.y * 3.8) * (0.09 + 0.14 * m) * lensStrength;
+    rgb += rimColor.rgb * (topArc * rimColor.a);
+
+    // 3. Pointer-reactive internal caustic glide
     float minDim = max(min(size.x, size.y), 1.0);
     vec2 delta = (uv - lightPos) * (size / minDim);
-    float caustic = exp(-dot(delta, delta) * 6.5) * 0.11 * lensStrength * rimColor.a;
+    float caustic = exp(-dot(delta, delta) * 5.5) * 0.12 * lensStrength * rimColor.a;
     rgb += rimColor.rgb * caustic;
 
-    // 3. Inner chromatic edge refraction band (1px to 5.5px inside boundary)
-    float chromaBand = exp(-max(edgeDist - 1.0, 0.0) / 3.2) * (0.45 + 0.55 * abs(n.x - n.y));
-    float innerFade = smoothstep(0.0, 1.2, edgeDist);
-    rgb += chromaColor.rgb * (chromaColor.a * 0.65 * lensStrength * chromaBand * innerFade * edgeMask);
+    // 4. Prismatic bezel refraction band driven by Snell's-law m(s) & chroma dispersion
+    float prismEnergy = 0.0;
+    if (chroma > 0.001) {
+        float mR = snellProfile(clamp(s * (1.0 - chroma * 0.25), 0.0, 1.0), k, nIor);
+        float mB = snellProfile(clamp(s * (1.0 + chroma * 0.45), 0.0, 1.0), k, nIor);
+        float dispersion = clamp(abs(mR - mB) * 3.0 + m * chroma * 0.85, 0.0, 1.0);
+        float innerFade = smoothstep(0.0, 1.5, edgeDist);
+        float orient = 0.40 + 0.60 * abs(n.x - n.y);
+        vec3 prismTint = mix(chromaColor.rgb, counterColor.rgb, clamp(0.5 + 0.5 * (n.x + n.y), 0.0, 1.0));
+        prismEnergy = dispersion * innerFade * orient * edgeMask * chromaColor.a * 0.72 * lensStrength;
+        rgb += prismTint * prismEnergy;
+    }
 
-    // 4. Dual-lobe Fresnel specular rim
-    vec2 L1 = normalize(vec2(-0.62, -0.78));
-    float rimFalloff = exp(-edgeDist / max(rimWidth, 0.25)) * edgeMask;
-    float lobe1 = pow(max(dot(n, L1), 0.0), 1.5);
-    float lobe2 = 0.48 * pow(max(dot(n, -L1), 0.0), 2.2);
-    float ambientRim = 0.22;
+    // 5. Crisp Apple Liquid Glass two-tier directional specular rim:
+    //    bright 1.5-2.4px crisp rim + 5x soft curved-bevel glow, shaded by
+    //    0.12 + 0.88 * (f > 0 ? f : -0.4 * f)
+    float sw = max(rimWidth, 0.5);
+    float crisp = clamp(1.0 - edgeDist / sw, 0.0, 1.0);
+    float glow = clamp(1.0 - edgeDist / (sw * 5.5), 0.0, 1.0);
+    vec2 L = vec2(cos(lightAngle), sin(lightAngle));
+    float facing = dot(n, L);
+    float litSide = max(facing, 0.0);
+    float farSide = max(-facing, 0.0);
+    float shade = 0.16 + 0.84 * (facing > 0.0 ? litSide : 0.45 * farSide);
+    float rimEnergy = clamp(specular, 0.0, 1.0) * (crisp * crisp + 0.36 * glow * glow) * shade * edgeMask * lensStrength;
 
-    vec3 rimLight = rimColor.rgb * (lobe1 + ambientRim) * rimColor.a
-                  + counterColor.rgb * lobe2 * counterColor.a;
-    float rimAlpha = clamp((lobe1 + ambientRim) * rimColor.a + lobe2 * counterColor.a, 0.0, 1.0) * rimFalloff;
-    rgb += rimLight * rimFalloff * lensStrength;
+    // Bright white specular rim with subtle far-side counter-tint
+    vec3 rimTint = mix(rimColor.rgb, counterColor.rgb, clamp(farSide * 0.35, 0.0, 0.35));
+    rgb += rimTint * (rimEnergy * rimColor.a);
 
-    // Keep interior alpha >= bodyColor.a so compositor ignore_alpha blur stays continuous
-    float alpha = clamp(bodyColor.a + rimAlpha * 0.35, bodyColor.a, 1.0) * mask * qt_Opacity;
+    // Keep interior alpha >= 0.22 so Hyprland ignore_alpha=0.14 blurs the entire crystal glass
+    float baseAlpha = max(bodyColor.a, 0.22);
+    float alpha = clamp(baseAlpha + rimEnergy * rimColor.a * 0.58 + prismEnergy * 0.25, baseAlpha, 1.0) * mask * qt_Opacity;
     fragColor = vec4(clamp(rgb, 0.0, 1.0) * alpha, alpha);
 }

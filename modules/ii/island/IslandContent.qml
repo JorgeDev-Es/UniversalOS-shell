@@ -504,6 +504,7 @@ Item {
         anchors.fill: parent
         visible: !GlobalStates.gridOver
         floating: Appearance.liquidGlass.enabled && !root.holeOpen
+        optics: root.open ? Appearance.liquidGlass.panelOptics : Appearance.liquidGlass.rodOptics
         cornerRadius: root.radius
         fillet: Appearance.liquidGlass.enabled && !root.holeOpen ? 0 : root.fillet
         // the sign-in's page window shows through here

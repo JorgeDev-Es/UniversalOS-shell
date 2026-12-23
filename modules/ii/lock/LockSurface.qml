@@ -96,43 +96,64 @@ MouseArea {
     // path that honours lockWall.
     readonly property string groundPath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/tacit-boot/lock-ground.png"
     readonly property bool groundReady: ground.status === Image.Ready
-    Image {
-        id: ground
+    Item {
+        id: lockBackdrop
         anchors.fill: parent
-        source: Config.options.background.lockWall === "" ? "file://" + root.groundPath : ""
-        fillMode: Image.PreserveAspectCrop
-        cache: true
-        visible: root.groundReady
+        onWidthChanged: lockBackdropSource.scheduleUpdate()
+        onHeightChanged: lockBackdropSource.scheduleUpdate()
+
+        Image {
+            id: ground
+            anchors.fill: parent
+            source: Config.options.background.lockWall === "" ? "file://" + root.groundPath : ""
+            fillMode: Image.PreserveAspectCrop
+            cache: true
+            visible: root.groundReady
+            onStatusChanged: if (status === Image.Ready) lockBackdropSource.scheduleUpdate()
+        }
+        // misc:session_lock_xray means the compositor paints nothing under this surface, so
+        // whatever it does not cover opaquely IS the live desktop. The blur below can come out
+        // empty (no lockWall, an unreadable wallpaper): this is the floor under it.
+        Rectangle {
+            anchors.fill: parent
+            color: Appearance.m3colors.m3background
+            visible: !root.groundReady
+        }
+        Image {
+            id: wallSource
+            anchors.fill: parent
+            // Only the blur reads this: skip the decode while the ground file is shown, and decode small (radius 48 hides the detail).
+            source: root.groundReady ? "" : root.wallpaper
+            sourceSize: Qt.size(Math.ceil(width / 4), Math.ceil(height / 4))
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: true
+            visible: false
+            onStatusChanged: if (status === Image.Ready) lockBackdropSource.scheduleUpdate()
+        }
+        FastBlur {
+            anchors.fill: parent
+            source: wallSource
+            radius: 48
+            visible: !root.groundReady
+        }
+        Rectangle {
+            anchors.fill: parent
+            color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.6)
+            visible: !root.groundReady
+        }
     }
-    // misc:session_lock_xray means the compositor paints nothing under this surface, so
-    // whatever it does not cover opaquely IS the live desktop. The blur below can come out
-    // empty (no lockWall, an unreadable wallpaper): this is the floor under it.
-    Rectangle {
-        anchors.fill: parent
-        color: Appearance.m3colors.m3background
-        visible: !root.groundReady
-    }
-    Image {
-        id: wallSource
-        anchors.fill: parent
-        // Only the blur reads this: skip the decode while the ground file is shown, and decode small (radius 48 hides the detail).
-        source: root.groundReady ? "" : root.wallpaper
-        sourceSize: Qt.size(Math.ceil(width / 4), Math.ceil(height / 4))
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        cache: true
+
+    // One shared snapshot of the lock ground for true Snell's-law wallpaper refraction
+    // across all floating glass pills and cards on the lock screen (zero per-frame FBO cost).
+    ShaderEffectSource {
+        id: lockBackdropSource
         visible: false
-    }
-    FastBlur {
-        anchors.fill: parent
-        source: wallSource
-        radius: 48
-        visible: !root.groundReady
-    }
-    Rectangle {
-        anchors.fill: parent
-        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.6)
-        visible: !root.groundReady
+        sourceItem: Appearance.liquidGlass.enabled ? lockBackdrop : null
+        live: false
+        smooth: true
+        hideSource: false
+        onSourceItemChanged: if (sourceItem) scheduleUpdate()
     }
 
     // ------------------------------------------------------------ the notch
@@ -147,6 +168,8 @@ MouseArea {
             anchors.fill: parent
             edge: "top"
             floating: Appearance.liquidGlass.enabled
+            optics: Appearance.liquidGlass.rodOptics
+            backdropEffect: lockBackdropSource
             cornerRadius: Appearance.liquidGlass.enabled ? 17 : 14
             fillet: Appearance.liquidGlass.enabled ? 0 : 6
             color: Appearance.colors.colPanelFrost
@@ -224,6 +247,8 @@ MouseArea {
             LiquidGlassSurface {
                 anchors.fill: parent
                 visible: Appearance.liquidGlass.enabled
+                optics: Appearance.liquidGlass.panelOptics
+                backdropEffect: lockBackdropSource
                 radius: 26
                 color: Appearance.colors.colPanelFrost
             }
@@ -315,6 +340,8 @@ MouseArea {
             LiquidGlassSurface {
                 anchors.fill: parent
                 visible: Appearance.liquidGlass.enabled
+                optics: Appearance.liquidGlass.pillOptics
+                backdropEffect: lockBackdropSource
                 radius: height / 2
                 color: Appearance.colors.colPanelFrost
             }
@@ -389,6 +416,9 @@ MouseArea {
             anchors.fill: parent
             edge: "bottom"
             floating: Appearance.liquidGlass.enabled
+            optics: Appearance.liquidGlass.pillOptics
+            backdropEffect: lockBackdropSource
+            backdropSync: root.entrance
             cornerRadius: Appearance.liquidGlass.enabled ? 29 : 23
             fillet: Appearance.liquidGlass.enabled ? 0 : 6
             color: Appearance.colors.colPanelFrost
@@ -526,6 +556,9 @@ MouseArea {
             anchors.fill: parent
             edge: "bottom-right"
             floating: Appearance.liquidGlass.enabled
+            optics: Appearance.liquidGlass.panelOptics
+            backdropEffect: lockBackdropSource
+            backdropSync: root.entrance
             cornerRadius: Appearance.liquidGlass.enabled ? 30 : Appearance.rounding.verylarge
             fillet: Appearance.liquidGlass.enabled ? 0 : 6
             color: Appearance.colors.colPanelFrost
