@@ -10,8 +10,8 @@
 # Output still goes to ~/.cache/qs-startup.log, same as the exec line it replaced.
 set -u
 
-TACIT_SHELL=${TACIT_SHELL:-$HOME/.config/quickshell/tacit}  # the shell's folder (the package sets TACIT_SHELL)
-CONFIG="${qsConfig:-tacit}"   # the name an older start used; still recognised below
+UNIVERSALOS_SHELL=${UNIVERSALOS_SHELL:-$HOME/.config/quickshell/universalos}  # the shell's folder (the package sets TACIT_SHELL)
+CONFIG="${qsConfig:-universalos}"   # the name an older start used; still recognised below
 LOG="$HOME/.cache/qs-startup.log"
 NOTE="$HOME/.cache/qs-crashloop.txt"
 # Never /tmp: that path is shared between users, and this pidfile is signalled.
@@ -80,7 +80,7 @@ old=""
 for p in $(pgrep -u "$(id -u)" -x 'qs|quickshell'); do
     cmd=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null) || continue
     case "$cmd" in *" ipc "*) continue ;; esac
-    if printf '%s' "$cmd" | grep -qE "(^| )((-c|--config) +$CONFIG|(-p|--path) +$TACIT_SHELL(/shell\.qml)?/?)( |$)"; then
+    if printf '%s' "$cmd" | grep -qE "(^| )((-c|--config) +$CONFIG|(-p|--path) +$UNIVERSALOS_SHELL(/shell\.qml)?/?)( |$)"; then
         kill -TERM "$p" 2>/dev/null || true
         old="$old $p"
     fi
@@ -121,7 +121,7 @@ while :; do
     start=$SECONDS
     # -n: exit at once if an instance of this config is somehow still up, rather than run two
     # (the second one is invisible but takes every ipc call that arrives while both live).
-    qs -n -p "$TACIT_SHELL" >> "$LOG" 2>&1 &
+    QSG_RHI_BACKEND=vulkan QSG_INFO=1 qs -n -p "$UNIVERSALOS_SHELL" >> "$LOG" 2>&1 &
     child=$!
     wait "$child"
     rc=$?
@@ -162,7 +162,7 @@ done
 {
     echo "qs-supervise gave up at $(date '+%F %T')"
     echo
-    echo "The Quickshell shell ($TACIT_SHELL) kept dying: $try in a row, $total this"
+    echo "The Quickshell shell ($UNIVERSALOS_SHELL) kept dying: $try in a row, $total this"
     echo "session. It has NOT been restarted."
     echo
     echo "Hyprland itself is still running. Recovery:"
