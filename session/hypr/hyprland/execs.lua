@@ -1,9 +1,9 @@
 -- put former exec-once commands inside the func and former exec commands outside
 hl.on("hyprland.start", function ()
 
-    -- Tacit's places (hyprland/env.lua) for the user services and D-Bus activated programs, which do not inherit
+    -- UniversalOS' places (hyprland/env.lua) for the user services and D-Bus activated programs, which do not inherit
     -- Hyprland's environment: the session's services, the shell's helpers and the screen share portal need them.
-    hl.exec_cmd("systemctl --user import-environment TACIT_SHELL TACIT_BIN TACIT_HYPR XDG_CONFIG_DIRS PATH; dbus-update-activation-environment --systemd TACIT_SHELL TACIT_BIN TACIT_HYPR XDG_CONFIG_DIRS PATH")
+    hl.exec_cmd("systemctl --user import-environment UNIVERSALOS_SHELL UNIVERSALOS_BIN UNIVERSALOS_HYPR XDG_CONFIG_DIRS PATH; dbus-update-activation-environment --systemd UNIVERSALOS_SHELL UNIVERSALOS_BIN UNIVERSALOS_HYPR XDG_CONFIG_DIRS PATH")
 
     -- Bar, wallpaper
     -- Boot lock FIRST, as the compositor's first client: a second, tiny quickshell instance
@@ -15,13 +15,13 @@ hl.on("hyprland.start", function ()
     -- The ground first: the compositor's own first frames already paint it (wall0.png link),
     -- swaybg keeps it up until the lock, and the splash daemon hands over with a page flip
     -- (its mode-set mirrors aquamarine's, identity CTM included), so nothing goes dark.
-    -- The boot still (tacit-boot-ground) under everything until the shell's wallpaper is up; it only exists once the
+    -- The boot still (universalos-boot-ground) under everything until the shell's wallpaper is up; it only exists once the
     -- person's boot pictures have been made, and without the test swaybg dies on a missing file and says nothing.
-    hl.exec_cmd("bash -c 'g=${XDG_STATE_HOME:-$HOME/.local/state}/tacit-boot/still.png; command -v swaybg >/dev/null && [ -f $g ] && exec swaybg -m fill -i $g'")
+    hl.exec_cmd("bash -c 'g=${XDG_STATE_HOME:-$HOME/.local/state}/universalos-boot/still.png; command -v swaybg >/dev/null && [ -f $g ] && exec swaybg -m fill -i $g'")
     -- session_lock_xray only while the boot lock draws its first frame: the compositor blacks the screen out from the
     -- lock request to the lock's first frame, and with xray it shows what is underneath instead (the boot still, the same
     -- pixels). bootlock.qml switches it off once its sky is under way, and this line again when the boot lock ends.
-    -- Not on Tacit's live system (/run/archiso): its user has no password and goes straight to Setup.
+    -- Not on UniversalOS's live system (/run/archiso): its user has no password and goes straight to Setup.
     -- Not after a sign-in at the login screen either (logind's Service "sddm", not "sddm-autologin"): the password was
     -- just typed there, and the boot lock asked for it a second time; the ready marker says someone has signed in.
     hl.exec_cmd("bash -c '[ -d /run/archiso ] && exit 0; [ \"$(loginctl show-session \"$XDG_SESSION_ID\" -p Service --value 2>/dev/null)\" = sddm ] && { touch $XDG_RUNTIME_DIR/martida-lock-ready; exit 0; }; rm -f $XDG_RUNTIME_DIR/martida-lock-ready; hyprctl eval \"hl.config({ misc = { session_lock_xray = true } })\" >/dev/null 2>&1; QS_BOOTLOCK=1 qs -p $TACIT_SHELL/bootlock.qml; hyprctl eval \"hl.config({ misc = { session_lock_xray = false } })\" >/dev/null 2>&1; [ -e $XDG_RUNTIME_DIR/martida-lock-ready ] || { hyprlock --immediate-render --no-fade-in & sleep 0.5; touch $XDG_RUNTIME_DIR/martida-lock-ready; wait; }'")
@@ -64,5 +64,5 @@ hl.on("hyprland.start", function ()
 
     -- Cursor
     -- the size Tacit Settings chose (it writes gsettings cursor-size)
-    hl.exec_cmd("bash -c 'hyprctl setcursor Tacit $(gsettings get org.gnome.desktop.interface cursor-size 2>/dev/null || echo 24)'")
+    hl.exec_cmd("bash -c 'hyprctl setcursor "Modern Cursor" $(gsettings get org.gnome.desktop.interface cursor-size 2>/dev/null || echo 24)'")
 end)

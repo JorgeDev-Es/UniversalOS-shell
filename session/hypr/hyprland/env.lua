@@ -2,9 +2,9 @@ local home_dir = os.getenv("HOME")
 
 -- Where Tacit is installed: the shell and its apps, its launchers (first on PATH), this configuration. Scripts and the
 -- shell find each other through these.
-hl.env("TACIT_SHELL", "/usr/share/tacit/shell")
-hl.env("TACIT_BIN", "/usr/lib/tacit/bin")
-hl.env("TACIT_HYPR", "/usr/share/tacit/hypr")
+hl.env("UNIVERSALOS_SHELL", "/usr/share/universalos/shell")
+hl.env("UNIVERSALOS_BIN", "/usr/lib/universalos/bin")
+hl.env("UNIVERSALOS_HYPR", "/usr/share/universalos/hypr")
 -- hyprlock, hypridle and the screen share portal find Tacit's settings here unless the person has their own in
 -- ~/.config/hypr (the XDG search order they already follow)
 -- `first` leading the list in `var`, once, and every other entry once (login scripts such as flatpak's put their own
