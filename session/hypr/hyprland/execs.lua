@@ -65,4 +65,6 @@ hl.on("hyprland.start", function ()
     -- Cursor
     -- the size Tacit Settings chose (it writes gsettings cursor-size)
     hl.exec_cmd("bash -c 'hyprctl setcursor Tacit $(gsettings get org.gnome.desktop.interface cursor-size 2>/dev/null || echo 24)'")
+
+    hl.exec_cmd("hyprpm reload -n")
 end)

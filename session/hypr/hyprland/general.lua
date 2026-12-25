@@ -345,20 +345,8 @@ hl.config({
     }
 })
 
--- The boot still as Hyprland's own first frames (tacit-boot's tacit-ground.so): it hands Hyprland the person's
--- still at plugin load, before any output is connected, so the first frame is the picture the splash held.
-if is_file_exists("/usr/lib/tacit/hyprland/tacit-ground.so") then
-    hl.plugin.load("/usr/lib/tacit/hyprland/tacit-ground.so")
-end
-
 -- A window shared on its own (a call, a stream) keeps drawing while it is out of sight (tacit-portal's tacit-share.so):
 -- Hyprland suspended it and copied no frames once it was on another workspace, so the share froze on its last frame
 if is_file_exists("/usr/lib/tacit/hyprland/tacit-share.so") then
     hl.plugin.load("/usr/lib/tacit/hyprland/tacit-share.so")
-end
-
--- The window band (tacit-boot's tacit-frame.so): the line above every window; up to the notch closes, down to the dock
--- hides, to a side takes that half, a right click opens the window's menu (the shell's WindowBand and WindowMenu)
-if is_file_exists("/usr/lib/tacit/hyprland/tacit-frame.so") then
-    hl.plugin.load("/usr/lib/tacit/hyprland/tacit-frame.so")
 end
