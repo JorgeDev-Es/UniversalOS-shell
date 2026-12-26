@@ -29,18 +29,21 @@
 -- colPanelFrost in Liquid Glass mode is 0.66 alpha on dark wallpapers, scaled up on bright ones.
 -- Lower ignore_alpha so ultra-translucent Apple Liquid Glass panels (~0.22 alpha) receive full
 -- compositor blur while exterior shadow margins (alpha = 0) stay unblurred.
-local frost_ignore_alpha = 0.12
-hl.layer_rule({ match = { namespace = "quickshell:island" },            blur = true, ignore_alpha = frost_ignore_alpha })
+local frost_ignore_alpha = 0.06
+-- Plugin-rendered Liquid Glass surfaces (universalos-liquid-glass-plugin) perform real-time
+-- GLES 3.2 refraction directly on Hyprland's live framebuffer. Disable compositor blur on them
+-- to prevent smeared shadow blocks and double-blur.
+hl.layer_rule({ match = { namespace = "quickshell:island" },            blur = false })
 -- no_anim: these three draw their own edge reveal (caelestia's model, see
 -- shell-fusion-motion-plan.md). Left on layersIn they would get Hyprland's popin on
 -- top of the shell's slide. The island keeps riding layersIn.
--- The Desktop folder's tags are the notch's pills on the wallpaper: same frost, same threshold.
+-- The Desktop folder's tags remain on Hyprland compositor blur.
 hl.layer_rule({ match = { namespace = "quickshell:desktopIcons" },      blur = true, ignore_alpha = frost_ignore_alpha })
-hl.layer_rule({ match = { namespace = "quickshell:overview" },          blur = true, ignore_alpha = frost_ignore_alpha, no_anim = true })
-hl.layer_rule({ match = { namespace = "quickshell:sidebarRight" },      blur = true, ignore_alpha = frost_ignore_alpha, no_anim = true })
-hl.layer_rule({ match = { namespace = "quickshell:notificationPopup" }, blur = true, ignore_alpha = frost_ignore_alpha })
-hl.layer_rule({ match = { namespace = "quickshell:desktopMenu" },       blur = true, ignore_alpha = frost_ignore_alpha })
-hl.layer_rule({ match = { namespace = "quickshell:windowMenu" },        blur = true, ignore_alpha = frost_ignore_alpha })
+hl.layer_rule({ match = { namespace = "quickshell:overview" },          blur = false, no_anim = true })
+hl.layer_rule({ match = { namespace = "quickshell:sidebarRight" },      blur = false, no_anim = true })
+hl.layer_rule({ match = { namespace = "quickshell:notificationPopup" }, blur = false })
+hl.layer_rule({ match = { namespace = "quickshell:desktopMenu" },       blur = false })
+hl.layer_rule({ match = { namespace = "quickshell:windowMenu" },        blur = false })
 hl.layer_rule({ match = { namespace = "quickshell:session" },           blur = true, ignore_alpha = 0.1 })
 -- The password request is drawn as the notch opening (modules/ii/polkit/PolkitContent.qml): the
 -- notch's frost and threshold; it draws its own opening, so no layer animation.
