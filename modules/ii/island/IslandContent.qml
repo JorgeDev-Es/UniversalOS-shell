@@ -529,6 +529,7 @@ Item {
         // the browser's address is opaque over the page: the frost's own colour, solid
         color: IslandController.addressOut && root.view === "address" ? Appearance.m3colors.m3surfaceContainerHigh : IslandController.bodyColor
         Behavior on color {
+            enabled: !background.floating
             ColorAnimation {
                 duration: Appearance.animationCurves.expressiveDefaultEffectsDuration
             }
