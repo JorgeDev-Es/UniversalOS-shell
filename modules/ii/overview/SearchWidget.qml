@@ -582,8 +582,8 @@ Item {
         }
     }
 
-    readonly property color colWash: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.88)
-    readonly property color colKey: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.9)
+    readonly property color colWash: ColorUtils.transparentize(Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.m3colors.m3onSurface, 0.88)
+    readonly property color colKey: ColorUtils.transparentize(Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.m3colors.m3onSurface, 0.9)
 
     component KeyChip: Rectangle {
         property string label
@@ -892,7 +892,7 @@ Item {
                         text: peekTab.current?.title ?? ""
                         font.pixelSize: Appearance.font.pixelSize.small
                         font.weight: Font.Medium
-                        color: Appearance.m3colors.m3onSurface
+                        color: Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.m3colors.m3onSurface
                     }
                     StyledText {
                         id: liftWord
@@ -900,7 +900,7 @@ Item {
                         anchors.baseline: liftTitle.baseline
                         text: peekTab.current ? peekTab.wordFor(peekTab.current) : ""
                         font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colSubtext
+                        color: Appearance.liquidGlass.enabled ? Tacit.inkMeta : Appearance.colors.colSubtext
                     }
                     Row {
                         id: dots
@@ -942,7 +942,7 @@ Item {
         anchors.fill: frame
         edge: "bottom"
         floating: Appearance.liquidGlass.enabled
-        optics: Appearance.liquidGlass.rodOptics
+        optics: (root.searching || resultsList.height > 8) ? Appearance.liquidGlass.panelOptics : Appearance.liquidGlass.rodOptics
         useCompositorPlugin: Appearance.liquidGlass.enabled && root.windowVisible && root.paletteMode && root.offsetScale < 0.995
         compositorId: "shell:dock"
         compositorMonitor: root.monitorName
@@ -1080,7 +1080,7 @@ Item {
                 anchors.centerIn: parent
                 text: root.emptyTitle
                 font.pixelSize: Appearance.font.pixelSize.smallie
-                color: Appearance.colors.colSubtext
+                color: Appearance.liquidGlass.enabled ? Tacit.inkSec : Appearance.colors.colSubtext
             }
         }
 
@@ -1116,7 +1116,7 @@ Item {
                     anchors.centerIn: parent
                     text: "search"
                     iconSize: 20
-                    color: disc.quiet ? Appearance.colors.colSubtext : Appearance.colors.colOnPrimary
+                    color: disc.quiet ? (Appearance.liquidGlass.enabled ? Tacit.inkSec : Appearance.colors.colSubtext) : Appearance.colors.colOnPrimary
                 }
             }
 
@@ -1130,7 +1130,7 @@ Item {
                 width: rightSide.x - searchInput.x - 24 - (answerText.visible ? answerText.implicitWidth + 12 : 0)
                 focus: GlobalStates.overviewOpen && root.paletteMode
                 font.pixelSize: Appearance.font.pixelSize.larger
-                color: Appearance.m3colors.m3onSurface
+                color: Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.m3colors.m3onSurface
                 verticalAlignment: TextInput.AlignVCenter
                 selectByMouse: true
                 clip: true
@@ -1256,7 +1256,7 @@ Item {
                 text: `= ${root.answerEntry?.name ?? ""}`
                 font.pixelSize: Appearance.font.pixelSize.larger
                 font.weight: Font.Medium
-                color: root.answerChosen ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                color: root.answerChosen ? Appearance.colors.colPrimary : (Appearance.liquidGlass.enabled ? Tacit.inkSec : Appearance.colors.colSubtext)
             }
 
             // the kind word and its Tab chip step the kind on a click too (right-click steps back)
@@ -1292,7 +1292,7 @@ Item {
                     text: root.answerEntry?.verb ?? ""
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     font.weight: Font.Medium
-                    color: Appearance.colors.colSubtext
+                    color: Appearance.liquidGlass.enabled ? Tacit.inkSec : Appearance.colors.colSubtext
                 }
                 KeyChip {
                     visible: root.answerChosen

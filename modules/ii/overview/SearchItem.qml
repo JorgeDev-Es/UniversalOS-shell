@@ -94,7 +94,7 @@ MouseArea {
         return type.toLowerCase();
     }
 
-    readonly property color colWash: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.93)
+    readonly property color colWash: ColorUtils.transparentize(Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.m3colors.m3onSurface, 0.93)
     readonly property color colSandWash: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78)
     // Secondary text is colSubtext (onSurfaceVariant, about 7:1 on the frost); outline is a border
     // colour, under 3:1 as text (Appearance.qml), and the other verbs were hard to read in it.
@@ -218,7 +218,7 @@ MouseArea {
         implicitHeight: 20
         implicitWidth: keyLabel.implicitWidth + 12
         radius: 6
-        color: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.9)
+        color: ColorUtils.transparentize(Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.m3colors.m3onSurface, 0.9)
         StyledText {
             id: keyLabel
             anchors.centerIn: parent
@@ -286,7 +286,7 @@ MouseArea {
             implicitHeight: 20
             implicitWidth: chipLabel.implicitWidth + 12
             radius: 6
-            color: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.9)
+            color: ColorUtils.transparentize(Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.m3colors.m3onSurface, 0.9)
             StyledText {
                 id: chipLabel
                 anchors.centerIn: parent

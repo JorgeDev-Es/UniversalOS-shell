@@ -259,7 +259,7 @@ Scope {
                         ? Translation.tr("Notifications · %1").arg(Notifications.list.length)
                         : Translation.tr("Nothing")
                     font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colSubtext
+                    color: Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.colors.colSubtext
                 }
                 Row {
                     anchors.right: parent.right
@@ -336,7 +336,7 @@ Scope {
                 iconSize: 18
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                color: action.active ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                color: action.active ? Appearance.colors.colPrimary : (Appearance.liquidGlass.enabled ? Tacit.inkSec : Appearance.colors.colSubtext)
             }
             StyledToolTip {
                 text: action.tip

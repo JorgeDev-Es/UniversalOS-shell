@@ -159,7 +159,7 @@ Item { // Notification item area
         color: (expanded && !onlyNotification) ? 
             (notificationObject?.urgency == NotificationUrgency.Critical) ? 
                 ColorUtils.mix(Appearance.colors.colSecondaryContainer, Appearance.colors.colLayer2, 0.35) :
-                ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.92) :
+                ColorUtils.transparentize(Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.m3colors.m3onSurface, 0.92) :
             ColorUtils.transparentize(Appearance.colors.colLayer3)
 
         implicitHeight: expanded ? (contentColumn.implicitHeight + padding * 2) : summaryRow.implicitHeight
@@ -188,7 +188,7 @@ Item { // Notification item area
                     visible: !root.onlyNotification
                     font.pixelSize: root.fontSize
                     // critical: the summary carries the error colour; nothing else in the row shouts
-                    color: notificationObject?.urgency == NotificationUrgency.Critical ? Appearance.colors.colError : Appearance.colors.colOnLayer3
+                    color: notificationObject?.urgency == NotificationUrgency.Critical ? Appearance.colors.colError : (Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.colors.colOnLayer3)
                     font.weight: root.message ? Font.Medium : Font.Normal
                     elide: Text.ElideRight
                     text: root.notificationObject?.summary || ""
@@ -202,7 +202,7 @@ Item { // Notification item area
                         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                     }
                     font.pixelSize: root.fontSize
-                    color: root.message ? Appearance.colors.colOnLayer2 : Appearance.colors.colSubtext   // what a person wrote is the content
+                    color: Appearance.liquidGlass.enabled ? (root.message ? Tacit.inkMain : Tacit.inkSec) : (root.message ? Appearance.colors.colOnLayer2 : Appearance.colors.colSubtext)   // what a person wrote is the content
                     elide: Text.ElideRight
                     wrapMode: Text.Wrap // Needed for proper eliding????
                     // two lines alone, as phones show before a row is opened; one in a stack, after its title
@@ -239,7 +239,7 @@ Item { // Notification item area
                         }
                         Layout.fillWidth: true
                         font.pixelSize: root.fontSize
-                        color: root.message ? Appearance.colors.colOnLayer2 : Appearance.colors.colSubtext
+                        color: Appearance.liquidGlass.enabled ? (root.message ? Tacit.inkMain : Tacit.inkSec) : (root.message ? Appearance.colors.colOnLayer2 : Appearance.colors.colSubtext)
                         wrapMode: Text.Wrap
                         elide: Text.ElideRight
                         textFormat: Text.RichText

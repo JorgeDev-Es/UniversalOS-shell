@@ -251,7 +251,7 @@ MouseArea { // Notification group area
             anchors.rightMargin: root.padding
             height: 1
             visible: root.plain && (root.index ?? 0) > 0
-            color: Appearance.colors.colLayer0Border
+            color: Appearance.liquidGlass.enabled ? ColorUtils.transparentize(Tacit.inkMain, 0.88) : Appearance.colors.colLayer0Border
         }
 
         Behavior on anchors.leftMargin {
@@ -329,9 +329,9 @@ MouseArea { // Notification group area
                             font.weight: (!topRow.showAppName && NotificationUtils.isMessage(notificationGroup?.notifications[0])) ? Font.Medium : Font.Normal
                             // a lone critical notification: its summary in the error colour, as in the rows
                             color: topRow.showAppName ?
-                                Appearance.colors.colSubtext :
+                                (Appearance.liquidGlass.enabled ? Tacit.inkSec : Appearance.colors.colSubtext) :
                                 (notificationGroup?.notifications[0]?.urgency == NotificationUrgency.Critical ?
-                                    Appearance.colors.colError : Appearance.colors.colOnLayer2)
+                                    Appearance.colors.colError : (Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.colors.colOnLayer2))
                         }
                         StyledText {
                             id: timeText
@@ -346,7 +346,7 @@ MouseArea { // Notification group area
                                     ? `${app} · ${when}` : when;
                             }
                             font.pixelSize: topRow.fontSize
-                            color: Appearance.colors.colSubtext
+                            color: Appearance.liquidGlass.enabled ? Tacit.inkMeta : Appearance.colors.colSubtext
                         }
                     }
                     NotificationGroupExpandButton {

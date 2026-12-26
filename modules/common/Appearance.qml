@@ -294,15 +294,15 @@ Singleton {
         property color colPanelFrost: (Config?.options.appearance.liquidGlass ?? true)
             ? (root.liquidGlass.isDark
                 ? (root.liquidGlass.mode === "frosted"
-                    ? Qt.rgba(0.08, 0.08, 0.09, 0.30)
+                    ? Qt.rgba(0.08, 0.08, 0.09, 0.42)
                     : (root.liquidGlass.mode === "tinted"
-                        ? Qt.rgba(m3colors.m3surfaceContainer.r, m3colors.m3surfaceContainer.g, m3colors.m3surfaceContainer.b, 0.24)
-                        : Qt.rgba(0.05, 0.05, 0.06, 0.14)))
+                        ? Qt.rgba(m3colors.m3surfaceContainer.r, m3colors.m3surfaceContainer.g, m3colors.m3surfaceContainer.b, 0.34)
+                        : Qt.rgba(0.05, 0.05, 0.06, 0.28)))
                 : (root.liquidGlass.mode === "frosted"
-                    ? Qt.rgba(0.98, 0.98, 0.99, 0.40)
+                    ? Qt.rgba(0.98, 0.98, 0.99, 0.62)
                     : (root.liquidGlass.mode === "tinted"
-                        ? Qt.rgba(1.0, 1.0, 1.0, 0.34)
-                        : Qt.rgba(0.98, 0.98, 0.99, 0.34))))
+                        ? Qt.rgba(1.0, 1.0, 1.0, 0.58)
+                        : Qt.rgba(0.97, 0.97, 0.98, 0.56))))
             : ColorUtils.transparentize(m3colors.m3surfaceContainerHigh, 0.24 * root.seeThroughScale)
         property color colSurfaceContainerLow: ColorUtils.solveOverlayColor(m3colors.m3background, m3colors.m3surfaceContainerLow, 1 - root.contentTransparency)
         property color colSurfaceContainer: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, 1 - root.contentTransparency)
@@ -384,17 +384,20 @@ Singleton {
         property int controlRadius: 20
         property int capsuleRadius: 9999
 
-        // Professional optical presets for UniversalOS.LiquidGlass (Clear default, customizable)
+        // Professional optical presets for UniversalOS.LiquidGlass (Clear default, customizable).
+        // Low `frostEdge` keeps the Snell-refracted bevel razor sharp with chromatic dispersion,
+        // while `frostBlur` + `frostMix` soften the interior for crisp text legibility.
         readonly property var panelOptics: ({
             refract: 36.0,
             dispersion: 0.20,
             magnify: 0.12,
             bevel: 54.0,
-            blurCenter: mode === "clear" ? 1.5 : 1.9,
-            blurEdge: mode === "clear" ? 2.2 : 2.5,
-            frostBlur: mode === "clear" ? 7.5 : (mode === "frosted" ? 12.0 : 0.0),
-            frostMix: mode === "clear" ? 0.86 : 0.94,
-            frost: mode === "clear" ? (isDark ? 0.14 : 0.34) : undefined,
+            blurCenter: mode === "clear" ? 2.2 : 2.6,
+            blurEdge: mode === "clear" ? 1.8 : 2.2,
+            frostBlur: mode === "clear" ? 11.0 : (mode === "frosted" ? 15.0 : 0.0),
+            frostMix: mode === "clear" ? 0.96 : 0.98,
+            frostEdge: 0.28,
+            frost: mode === "clear" ? (isDark ? 0.28 : 0.56) : undefined,
             rim: isDark ? 0.72 : 0.64,
             rimWidth: 1.0,
             fresnel: 0.036,
@@ -402,8 +405,8 @@ Singleton {
             borderWidth: 0.0,
             caustic: 0.11,
             inner: isDark ? 0.10 : 0.065,
-            topRefl: isDark ? 0.22 : 0.14,
-            shadow: isDark ? 0.18 : 0.10,
+            topRefl: isDark ? 0.20 : 0.14,
+            shadow: isDark ? 0.20 : 0.12,
             shadowSoft: 18.0,
             shadowOffset: 8.0,
             bezelShine: mode === "bezel" ? (isDark ? 0.72 : 0.62) : 0.0,
@@ -414,9 +417,12 @@ Singleton {
             dispersion: 0.22,
             magnify: 0.14,
             bevel: 56.0,
-            blurCenter: mode === "clear" ? 0.75 : 1.4,
-            blurEdge: mode === "clear" ? 1.9 : 2.3,
-            frost: mode === "clear" ? (isDark ? 0.14 : 0.34) : undefined,
+            blurCenter: mode === "clear" ? 1.6 : 2.1,
+            blurEdge: mode === "clear" ? 1.6 : 2.0,
+            frostBlur: mode === "clear" ? 5.5 : (mode === "frosted" ? 10.0 : 0.0),
+            frostMix: mode === "clear" ? 0.88 : 0.94,
+            frostEdge: 0.18,
+            frost: mode === "clear" ? (isDark ? 0.22 : 0.48) : undefined,
             rim: isDark ? 0.76 : 0.68,
             rimWidth: 1.05,
             fresnel: 0.040,
