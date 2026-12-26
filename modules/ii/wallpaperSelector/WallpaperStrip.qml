@@ -308,6 +308,7 @@ Item {
         height: root.shown ? strip.fullHeight : 0
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
+        anchors.bottomMargin: Appearance.liquidGlass.enabled ? 18 : 0
         focus: true
         readonly property int duration: root.shown ? Appearance.animationCurves.expressiveDefaultSpatialDuration : 450
         readonly property list<real> curve: root.shown ? Appearance.animationCurves.expressiveDefaultSpatial : Appearance.animationCurves.emphasizedDecel
@@ -352,9 +353,14 @@ Item {
         DockedRect {
             anchors.fill: parent
             edge: "bottom"
-            cornerRadius: Appearance.rounding.verylarge
-            fillet: strip.fillet
-            color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, 0.04)
+            floating: Appearance.liquidGlass.enabled
+            optics: Appearance.liquidGlass.panelOptics
+            backdropSource: Appearance.liquidGlass.enabled ? curtain : null
+            backdropLive: true
+            backdropSync: strip.width + strip.height + root.panX + root.panY
+            cornerRadius: Appearance.liquidGlass.enabled ? 36 : Appearance.rounding.verylarge
+            fillet: Appearance.liquidGlass.enabled ? 0 : strip.fillet
+            color: Appearance.liquidGlass.enabled ? Appearance.colors.colPanelFrost : ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, 0.04)
         }
 
         Item {
@@ -391,7 +397,9 @@ Item {
                     text: modelData.label
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: tab.on ? Font.DemiBold : Font.Normal
-                    color: tab.on || tabArea.containsMouse ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtext
+                    color: tab.on || tabArea.containsMouse
+                        ? (Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.colors.colOnLayer0)
+                        : (Appearance.liquidGlass.enabled ? Tacit.inkSec : Appearance.colors.colSubtext)
                     Rectangle {
                         visible: tab.on
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -428,7 +436,7 @@ Item {
                 elide: Text.ElideMiddle
                 text: root.pointedName
                 font.pixelSize: Appearance.font.pixelSize.smallie
-                color: Appearance.colors.colSubtext
+                color: Appearance.liquidGlass.enabled ? Tacit.inkMeta : Appearance.colors.colSubtext
             }
             ToolbarTextField {
                 id: searchField
@@ -467,7 +475,9 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData.glyph
                     iconSize: 20
-                    color: actArea.containsMouse ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtext
+                    color: actArea.containsMouse
+                        ? (Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.colors.colOnLayer0)
+                        : (Appearance.liquidGlass.enabled ? Tacit.inkSec : Appearance.colors.colSubtext)
                     MouseArea {
                         id: actArea
                         anchors.fill: parent
@@ -598,7 +608,7 @@ Item {
                 ? (root.onlineState === "looking" || OnlineWallpapers.loading ? "Looking…" : root.onlineState || "Nothing found")
                 : root.filter.length > 0 ? "No picture is called that" : "No pictures here"
             font.pixelSize: Appearance.font.pixelSize.small
-            color: Appearance.colors.colSubtext
+            color: Appearance.liquidGlass.enabled ? Tacit.inkSec : Appearance.colors.colSubtext
         }
 
         StyledText {
@@ -606,7 +616,7 @@ Item {
             y: 186
             text: "Enter keeps it · Esc goes back · ← → to look through · Tab for the next source" + (root.currentPath.length > 0 ? " · Drag the picture to choose the part" : "")
             font.pixelSize: Appearance.font.pixelSize.smallie
-            color: Appearance.colors.colSubtext
+            color: Appearance.liquidGlass.enabled ? Tacit.inkMeta : Appearance.colors.colSubtext
         }
         }
         }
