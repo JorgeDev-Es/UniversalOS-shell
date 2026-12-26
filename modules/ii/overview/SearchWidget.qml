@@ -949,7 +949,7 @@ Item {
         compositorX: root.monitorX + (root.windowWidth - frame.width) * 0.5
         compositorY: root.monitorY + root.windowHeight - (Appearance.liquidGlass.enabled ? 18 : 0) - frame.height + (root.implicitHeight + 24) * root.offsetScale
         designUnit: 0.72
-        cornerRadius: Appearance.liquidGlass.enabled ? 30 : Appearance.rounding.verylarge
+        cornerRadius: Appearance.liquidGlass.enabled ? (root.searching || resultsList.height > 8 ? 36 : 39) : Appearance.rounding.verylarge
         fillet: Appearance.liquidGlass.enabled ? 0 : root.dockCornerSize
         color: Appearance.liquidGlass.enabled ? Appearance.colors.colPanelFrost : ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.08)
     }
