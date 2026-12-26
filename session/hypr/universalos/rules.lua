@@ -44,7 +44,7 @@ hl.layer_rule({ match = { namespace = "quickshell:sidebarRight" },      blur = f
 hl.layer_rule({ match = { namespace = "quickshell:notificationPopup" }, blur = false })
 hl.layer_rule({ match = { namespace = "quickshell:desktopMenu" },       blur = false })
 hl.layer_rule({ match = { namespace = "quickshell:windowMenu" },        blur = false })
-hl.layer_rule({ match = { namespace = "quickshell:session" },           blur = true, ignore_alpha = 0.1 })
+hl.layer_rule({ match = { namespace = "quickshell:session" },           blur = false })
 -- The password request is drawn as the notch opening (modules/ii/polkit/PolkitContent.qml): the
 -- notch's frost and threshold; it draws its own opening, so no layer animation.
 hl.layer_rule({ match = { namespace = "quickshell:polkit" },            blur = true, ignore_alpha = frost_ignore_alpha, no_anim = true })

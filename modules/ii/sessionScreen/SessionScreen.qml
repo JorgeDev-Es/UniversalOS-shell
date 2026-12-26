@@ -50,6 +50,7 @@ Scope {
         sourceComponent: PanelWindow {
             id: sessionRoot
             screen: root.focusedScreen
+            readonly property var monitorData: HyprlandData.monitors.find(m => m.name === sessionRoot.screen?.name)
             visible: sessionLoader.active
 
             function hide() {
@@ -200,6 +201,11 @@ Scope {
                     anchors.fill: parent
                     edge: "bottom-right"
                     floating: Appearance.liquidGlass.enabled
+                    useCompositorPlugin: Appearance.liquidGlass.enabled && sessionRoot.visible && entranceWrapper.offsetScale < 0.995
+                    compositorId: "shell:session"
+                    compositorMonitor: sessionRoot.screen?.name ?? ""
+                    compositorX: (sessionRoot.monitorData?.x ?? 0) + entranceWrapper.x
+                    compositorY: (sessionRoot.monitorData?.y ?? 0) + entranceWrapper.y
                     cornerRadius: Appearance.liquidGlass.enabled ? 32 : Appearance.rounding.verylarge
                     fillet: Appearance.liquidGlass.enabled ? 0 : entranceWrapper.cove
                     color: Appearance.colors.colPanelFrost
@@ -220,7 +226,7 @@ Scope {
                         StyledText {
                             text: Translation.tr("Session")
                             font.pixelSize: Appearance.font.pixelSize.normal
-                            color: Appearance.colors.colOnSurface
+                            color: Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.colors.colOnSurface
                         }
                         Item { Layout.fillWidth: true }
                         StyledText {
@@ -228,7 +234,7 @@ Scope {
                                 ? `${sessionRoot.waitingFor}…`
                                 : Translation.tr("Esc to cancel")
                             font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colSubtext
+                            color: Appearance.liquidGlass.enabled ? Tacit.inkMeta : Appearance.colors.colSubtext
                         }
                     }
 
@@ -257,7 +263,9 @@ Scope {
                                             ? Translation.tr("Press again")
                                             : sessionRoot.actions[index].label
                                         font.pixelSize: Appearance.font.pixelSize.smaller
-                                        color: (sessionRoot.focusIndex === index || bigAction.hovered) ? Appearance.colors.colOnSurface : Appearance.colors.colSubtext
+                                        color: (sessionRoot.focusIndex === index || bigAction.hovered)
+                                            ? (Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.colors.colOnSurface)
+                                            : (Appearance.liquidGlass.enabled ? Tacit.inkSec : Appearance.colors.colSubtext)
                                     }
                                 }
                             }
@@ -328,7 +336,9 @@ Scope {
                     iconSize: 26
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    color: (big.current || big.hovered) ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSurface
+                    color: (big.current || big.hovered)
+                        ? (Appearance.liquidGlass.enabled ? Tacit.inkOnAccent : Appearance.colors.colOnPrimary)
+                        : (Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.colors.colOnSurface)
                 }
             }
 
@@ -351,7 +361,9 @@ Scope {
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    color: (small.current || small.hovered) ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                    color: (small.current || small.hovered)
+                        ? Appearance.colors.colPrimary
+                        : (Appearance.liquidGlass.enabled ? Tacit.inkSec : Appearance.colors.colSubtext)
                 }
             }
 
