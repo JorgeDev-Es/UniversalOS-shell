@@ -84,6 +84,13 @@ Item {
     signal searchRequested
     // the pointer left the dock, or a program was opened from it
     signal dockDone
+    // Live compositor plugin coordinates supplied by Overview.qml
+    property bool windowVisible: false
+    property string monitorName: ""
+    property real monitorX: 0
+    property real monitorY: 0
+    property real windowWidth: 1920
+    property real windowHeight: 1200
     // Esc in a search that was opened from the dock: back to the dock
     signal backToDock
 
@@ -123,7 +130,7 @@ Item {
     readonly property int dockCornerSize: 12
 
     implicitWidth: root.dockMaxWidth + root.dockCornerSize * 2
-    implicitHeight: frame.height + (Appearance.liquidGlass.enabled ? 12 : 0) + peekTab.height + (Appearance.liquidGlass.enabled && peekTab.visible ? 10 : 0)
+    implicitHeight: frame.height + (Appearance.liquidGlass.enabled ? 18 : 0) + peekTab.height + (Appearance.liquidGlass.enabled && peekTab.visible ? 10 : 0)
 
     // Out of the bottom edge as one piece, like the control panel (SidebarRight.qml): one scalar,
     // the default spatial Anim both ways, no fade - Hyprland blurs only pixels above ignore_alpha,
@@ -764,6 +771,12 @@ Item {
             anchors.fill: parent
             edge: "bottom"
             floating: Appearance.liquidGlass.enabled
+            useCompositorPlugin: Appearance.liquidGlass.enabled && root.windowVisible && root.paletteMode && peekTab.visible && peekTab.height > 1 && root.offsetScale < 0.995
+            compositorId: "shell:dock-peek"
+            compositorMonitor: root.monitorName
+            compositorX: root.monitorX + (root.windowWidth - root.width) * 0.5 + peekTab.slabX
+            compositorY: dockGlassBg.compositorY - (Appearance.liquidGlass.enabled ? 10 : 0) - peekTab.height
+            designUnit: 0.72
             cornerRadius: Appearance.liquidGlass.enabled ? 24 : peekTab.corner
             fillet: Appearance.liquidGlass.enabled ? 0 : 12
             color: Appearance.liquidGlass.enabled ? Appearance.colors.colPanelFrost : ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.08)
@@ -922,12 +935,20 @@ Item {
         }
     }
 
-    // One silhouette with the edge. The control panel's frost: this one also opens on the
-    // brightest part of the wallpaper, where 0.76 let the colour behind it through as rust.
+    // One silhouette with the edge. With backdropEffect supplied, runs full Mode 1
+    // quickshell-demo pixel-bending Snell refraction + RGB dispersion + 3D shadow.
     DockedRect {
+        id: dockGlassBg
         anchors.fill: frame
         edge: "bottom"
         floating: Appearance.liquidGlass.enabled
+        optics: Appearance.liquidGlass.rodOptics
+        useCompositorPlugin: Appearance.liquidGlass.enabled && root.windowVisible && root.paletteMode && root.offsetScale < 0.995
+        compositorId: "shell:dock"
+        compositorMonitor: root.monitorName
+        compositorX: root.monitorX + (root.windowWidth - frame.width) * 0.5
+        compositorY: root.monitorY + root.windowHeight - (Appearance.liquidGlass.enabled ? 18 : 0) - frame.height + (root.implicitHeight + 24) * root.offsetScale
+        designUnit: 0.72
         cornerRadius: Appearance.liquidGlass.enabled ? 30 : Appearance.rounding.verylarge
         fillet: Appearance.liquidGlass.enabled ? 0 : root.dockCornerSize
         color: Appearance.liquidGlass.enabled ? Appearance.colors.colPanelFrost : ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.08)
@@ -936,7 +957,7 @@ Item {
     Item {
         id: frame
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Appearance.liquidGlass.enabled ? 12 : 0
+        anchors.bottomMargin: Appearance.liquidGlass.enabled ? 18 : 0
         anchors.horizontalCenter: parent.horizontalCenter
         // The dock's width, widened into the search's on the notch's quick curve, and back on its close;
         // kept as it is while the shape slides away (it jumped to the search's width as the dock left)

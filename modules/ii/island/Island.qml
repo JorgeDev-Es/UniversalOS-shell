@@ -115,6 +115,8 @@ Scope {
                 IslandContent {
                     id: islandContent
                     screenData: islandRoot.screen
+                    windowVisible: islandRoot.visible
+                    monitorData: islandRoot.thisMonitorData
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
                     anchors.topMargin: IslandController.effectiveTopMargin

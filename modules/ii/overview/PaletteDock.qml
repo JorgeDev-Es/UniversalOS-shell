@@ -307,8 +307,12 @@ Item {
     readonly property color groundDock: (Appearance.liquidGlass.enabled && !Appearance.liquidGlass.isDark)
         ? "#f2f2f3"
         : Appearance.m3colors.m3surfaceContainerHigh
-    readonly property color inkClosed: Appearance.inkFor(60, root.groundDock)
-    readonly property color inkClosedName: Appearance.inkFor(75, root.groundDock)
+    readonly property color inkClosed: (Appearance.liquidGlass.enabled && !Appearance.liquidGlass.isDark)
+        ? Appearance.inkFor(90, root.groundDock)
+        : Appearance.inkFor(60, root.groundDock)
+    readonly property color inkClosedName: (Appearance.liquidGlass.enabled && !Appearance.liquidGlass.isDark)
+        ? Appearance.inkFor(95, root.groundDock)
+        : Appearance.inkFor(75, root.groundDock)
     readonly property color inkOpen: Appearance.inkFor(80, ColorUtils.mix(Appearance.m3colors.m3onSurface, root.groundDock, 0.12))
     readonly property color inkLit: Appearance.inkFor(92, ColorUtils.mix(Appearance.m3colors.m3onSurface, root.groundDock, 0.18))
     readonly property color inkHot: Appearance.inkFor(92, ColorUtils.mix(Appearance.colors.colPrimary, root.groundDock, 0.22))

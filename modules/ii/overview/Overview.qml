@@ -364,6 +364,9 @@ Scope {
         implicitWidth: columnLayout.implicitWidth
         implicitHeight: columnLayout.implicitHeight
 
+        // Restore columnLayout visibility directly now that the compositor plugin renders live glass.
+        readonly property var monitorData: HyprlandData.monitors.find(m => m.name === panelWindow.screen?.name)
+
         function setSearchingText(text) {
             searchWidget.setSearchingText(text);
             searchWidget.focusFirstItem();
@@ -431,6 +434,12 @@ Scope {
                 paletteMode: overviewScope.paletteMode
                 dockShown: overviewScope.dockShown
                 searchActive: overviewScope.searchActive
+                windowVisible: panelWindow.visible
+                monitorName: panelWindow.screen?.name ?? ""
+                monitorX: panelWindow.monitorData?.x ?? 0
+                monitorY: panelWindow.monitorData?.y ?? 0
+                windowWidth: panelWindow.width
+                windowHeight: panelWindow.height
                 anchors.horizontalCenter: parent.horizontalCenter
                 Synchronizer on searchingText {
                     property alias source: panelWindow.searchingText

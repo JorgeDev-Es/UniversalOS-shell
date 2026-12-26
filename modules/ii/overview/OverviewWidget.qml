@@ -148,6 +148,11 @@ Item {
         anchors.topMargin: IslandController.effectiveTopMargin
         anchors.horizontalCenter: parent.horizontalCenter
         floating: Appearance.liquidGlass.enabled
+        useCompositorPlugin: Appearance.liquidGlass.enabled && root.visible && !root.bodyHidden && sheet.width > 1 && sheet.height > 1
+        compositorId: "shell:overview"
+        compositorMonitor: root.screen?.name ?? ""
+        compositorX: (root.monitorData?.x ?? 0) + (root.screenWidth - sheet.width) * 0.5
+        compositorY: (root.monitorData?.y ?? 0) + IslandController.effectiveTopMargin
         width: root.closedGeometry.w + (root.fullWidth - root.closedGeometry.w) * root.openness
         height: root.closedGeometry.h + (root.fullHeight - root.closedGeometry.h) * root.openness
         edge: "top"

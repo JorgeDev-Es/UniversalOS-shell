@@ -32,8 +32,9 @@ Item {
     property real borderWidth: 0
     property bool liquidGlass: Appearance.liquidGlass.enabled
     property bool floating: false
-    property bool interactive: true
+    property bool interactive: false
     property bool shadowEnabled: true
+    property real designUnit: 0.85
     property string glassMode: Appearance.liquidGlass.mode
     property bool darkMode: Appearance.liquidGlass.isDark
     property bool hoverWobble: false
@@ -46,6 +47,12 @@ Item {
     property ShaderEffectSource backdropEffect: null
     property bool backdropLive: false
     property real backdropSync: 0
+    property bool useCompositorPlugin: false
+    property string compositorId: ""
+    property string compositorLayer: "top"
+    property string compositorMonitor: ""
+    property real compositorX: 0
+    property real compositorY: 0
 
     function triggerGlow(lx, ly) { floatingGlass.triggerGlow(lx, ly); }
     function triggerDropletPulse(durationSec) { floatingGlass.triggerDropletPulse(durationSec); }
@@ -193,6 +200,7 @@ Item {
         surfaceColor: Appearance.liquidGlass.surfaceColor
         prismColor: Appearance.liquidGlass.prismColor
         prismStrength: Appearance.liquidGlass.prismStrength
+        minCompositorAlpha: 0.05
         radius: root.br
         optics: root.optics
         borderAlpha: root.optics?.borderAlpha !== undefined ? root.optics.borderAlpha : 0.0
@@ -207,7 +215,14 @@ Item {
         dropletAngle: root.dropletAngle
         dropletAmount: root.dropletAmount
         dropletSizeRatio: root.dropletSizeRatio
-        shadowEnabled: root.shadowEnabled
+        designUnit: root.designUnit
+        useCompositorPlugin: root.useCompositorPlugin
+        compositorId: root.compositorId
+        compositorLayer: root.compositorLayer
+        compositorMonitor: root.compositorMonitor
+        compositorX: root.compositorX
+        compositorY: root.compositorY
+        shadowEnabled: root.shadowEnabled && (root.backdropEffect !== null || root.backdropSource !== null || (root.useCompositorPlugin && LiquidGlassCompositor.available))
     }
 
     // Outer: the border colour or Liquid Glass directional specular rim.

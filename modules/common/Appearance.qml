@@ -79,13 +79,20 @@ Singleton {
     // that ground through onBackground on to white (dark grounds) or black (light ones) that first reaches
     // it, so the ink keeps the palette's hue. Halving the line 18 times is finer than 8-bit colour.
     function inkFor(lc, ground = root.m3colors.m3surfaceContainerLow) {
-        const ink = root.m3colors.m3onBackground;
-        const far = ground.hslLightness < 0.5 ? "#ffffff" : "#000000";
-        const at = t => t <= 1 ? ColorUtils.mix(ink, ground, t) : ColorUtils.mix(far, ink, t - 1);
+        const g = Qt.color(ground);
+        const rawInk = Qt.color(root.m3colors.m3onBackground);
+        const groundLight = g.hslLightness >= 0.5;
+        const far = groundLight ? "#000000" : "#ffffff";
+        // If m3onBackground sits on the same lightness side as ground (e.g. dark wallpaper
+        // palette while liquidGlassTone === "light"), start from an opposite neutral ink.
+        const ink = (rawInk.hslLightness >= 0.5) === groundLight
+            ? Qt.color(groundLight ? "#141416" : "#f2f2f3")
+            : rawInk;
+        const at = t => t <= 1 ? ColorUtils.mix(ink, g, t) : ColorUtils.mix(far, ink, t - 1);
         let lo = 0, hi = 2;
         for (let i = 0; i < 18; i++) {
             const mid = (lo + hi) / 2;
-            if (Math.abs(ColorUtils.apcaLc(at(mid), ground)) < lc)
+            if (Math.abs(ColorUtils.apcaLc(at(mid), g)) < lc)
                 lo = mid;
             else
                 hi = mid;
@@ -281,12 +288,21 @@ Singleton {
         // invisible and the controls floated. Alpha 0.72 stays above the blur threshold (0.64).
         // With iOS 27 Liquid Glass enabled, surfaces become luminous translucent optical glass
         // (base alpha 0.66, scaled on bright wallpapers by seeThroughScale).
-        // Neutral Editorial Light / Editorial Dark Liquid Glass panel frost:
-        // clean neutral crystal with zero blue cast so wallpapers & content show faithfully.
+        // Ultra-clear crystal Liquid Glass tint:
+        // Low interior alpha (~0.07–0.12 in Clear mode) so what's behind shines right through,
+        // while keeping >= 0.05 so Hyprland applies silky optical glass blur (ignore_alpha = 0.04).
         property color colPanelFrost: (Config?.options.appearance.liquidGlass ?? true)
             ? (root.liquidGlass.isDark
-                ? ColorUtils.transparentize(ColorUtils.mix("#141416", m3colors.m3surfaceContainerLowest, 0.50), 0.76 * root.seeThroughScale)
-                : ColorUtils.transparentize("#fafafa", 0.50))
+                ? (root.liquidGlass.mode === "frosted"
+                    ? Qt.rgba(0.08, 0.08, 0.09, 0.30)
+                    : (root.liquidGlass.mode === "tinted"
+                        ? Qt.rgba(m3colors.m3surfaceContainer.r, m3colors.m3surfaceContainer.g, m3colors.m3surfaceContainer.b, 0.24)
+                        : Qt.rgba(0.05, 0.05, 0.06, 0.14)))
+                : (root.liquidGlass.mode === "frosted"
+                    ? Qt.rgba(0.98, 0.98, 0.99, 0.40)
+                    : (root.liquidGlass.mode === "tinted"
+                        ? Qt.rgba(1.0, 1.0, 1.0, 0.34)
+                        : Qt.rgba(0.98, 0.98, 0.99, 0.34))))
             : ColorUtils.transparentize(m3colors.m3surfaceContainerHigh, 0.24 * root.seeThroughScale)
         property color colSurfaceContainerLow: ColorUtils.solveOverlayColor(m3colors.m3background, m3colors.m3surfaceContainerLow, 1 - root.contentTransparency)
         property color colSurfaceContainer: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, 1 - root.contentTransparency)
@@ -350,11 +366,11 @@ Singleton {
         property color innerGlow: ColorUtils.transparentize("#ffffff", isDark ? 0.82 : 0.56)
         property color shadow: ColorUtils.transparentize("#000000", isDark ? 0.52 : 0.78)
         property color pillFill: isDark
-            ? ColorUtils.transparentize("#ffffff", 0.90)
-            : ColorUtils.transparentize("#ffffff", 0.42)
+            ? ColorUtils.transparentize("#ffffff", 0.91)
+            : ColorUtils.transparentize("#ffffff", 0.58)
         property color pillFillHover: isDark
-            ? ColorUtils.transparentize("#ffffff", 0.82)
-            : ColorUtils.transparentize("#ffffff", 0.22)
+            ? ColorUtils.transparentize("#ffffff", 0.84)
+            : ColorUtils.transparentize("#ffffff", 0.42)
         property color pillFillActive: ColorUtils.transparentize(isDark ? m3colors.m3primary : "#3b82f6", isDark ? 0.20 : 0.10)
         property color pillFillActiveHover: ColorUtils.transparentize(isDark ? m3colors.m3primary : "#2563eb", isDark ? 0.10 : 0.04)
         property color pillBorder: isDark
@@ -370,51 +386,71 @@ Singleton {
 
         // Professional optical presets for UniversalOS.LiquidGlass (Clear default, customizable)
         readonly property var panelOptics: ({
-            refract: 38.0,
-            dispersion: 0.16,
-            magnify: 0.08,
-            bevel: 54.0,
-            rim: isDark ? 0.70 : 0.62,
-            rimWidth: 1.0,
-            fresnel: 0.042,
-            borderAlpha: 0.0,
-            borderWidth: 0.0,
-            caustic: 0.10,
-            inner: isDark ? 0.12 : 0.085,
-            topRefl: isDark ? 0.28 : 0.18,
-            bezelShine: mode === "bezel" ? (isDark ? 0.68 : 0.58) : 0.0,
-            lightAngle: -0.78
-        })
-        readonly property var rodOptics: ({
-            refract: 42.0,
+            refract: 36.0,
             dispersion: 0.20,
-            magnify: 0.14,
-            bevel: 56.0,
-            rim: isDark ? 0.74 : 0.66,
-            rimWidth: 1.02,
-            fresnel: 0.046,
+            magnify: 0.12,
+            bevel: 54.0,
+            blurCenter: mode === "clear" ? 1.5 : 1.9,
+            blurEdge: mode === "clear" ? 2.2 : 2.5,
+            frostBlur: mode === "clear" ? 7.5 : (mode === "frosted" ? 12.0 : 0.0),
+            frostMix: mode === "clear" ? 0.86 : 0.94,
+            frost: mode === "clear" ? (isDark ? 0.14 : 0.34) : undefined,
+            rim: isDark ? 0.72 : 0.64,
+            rimWidth: 1.0,
+            fresnel: 0.036,
             borderAlpha: 0.0,
             borderWidth: 0.0,
             caustic: 0.11,
-            inner: isDark ? 0.12 : 0.085,
-            topRefl: isDark ? 0.30 : 0.18,
+            inner: isDark ? 0.10 : 0.065,
+            topRefl: isDark ? 0.22 : 0.14,
+            shadow: isDark ? 0.18 : 0.10,
+            shadowSoft: 18.0,
+            shadowOffset: 8.0,
             bezelShine: mode === "bezel" ? (isDark ? 0.72 : 0.62) : 0.0,
             lightAngle: -0.78
         })
-        readonly property var pillOptics: ({
-            refract: 36.0,
-            dispersion: 0.18,
-            magnify: 0.12,
-            bevel: 50.0,
-            rim: isDark ? 0.70 : 0.62,
-            rimWidth: 0.98,
-            fresnel: 0.042,
+        readonly property var rodOptics: ({
+            refract: 38.0,
+            dispersion: 0.22,
+            magnify: 0.14,
+            bevel: 56.0,
+            blurCenter: mode === "clear" ? 0.75 : 1.4,
+            blurEdge: mode === "clear" ? 1.9 : 2.3,
+            frost: mode === "clear" ? (isDark ? 0.14 : 0.34) : undefined,
+            rim: isDark ? 0.76 : 0.68,
+            rimWidth: 1.05,
+            fresnel: 0.040,
             borderAlpha: 0.0,
             borderWidth: 0.0,
-            caustic: 0.10,
-            inner: isDark ? 0.11 : 0.08,
-            topRefl: isDark ? 0.26 : 0.16,
-            bezelShine: mode === "bezel" ? (isDark ? 0.68 : 0.56) : 0.0,
+            caustic: 0.12,
+            inner: isDark ? 0.10 : 0.065,
+            topRefl: isDark ? 0.24 : 0.16,
+            shadow: isDark ? 0.18 : 0.10,
+            shadowSoft: 18.0,
+            shadowOffset: 8.0,
+            bezelShine: mode === "bezel" ? (isDark ? 0.75 : 0.65) : 0.0,
+            lightAngle: -0.78
+        })
+        readonly property var pillOptics: ({
+            refract: 34.0,
+            dispersion: 0.20,
+            magnify: 0.12,
+            bevel: 50.0,
+            blurCenter: mode === "clear" ? 0.14 : 0.28,
+            blurEdge: mode === "clear" ? 1.6 : 2.0,
+            frost: mode === "clear" ? (isDark ? 0.14 : 0.34) : undefined,
+            rim: isDark ? 0.70 : 0.62,
+            rimWidth: 0.96,
+            fresnel: 0.036,
+            borderAlpha: 0.0,
+            borderWidth: 0.0,
+            caustic: 0.11,
+            inner: isDark ? 0.09 : 0.06,
+            topRefl: isDark ? 0.20 : 0.14,
+            shadow: isDark ? 0.18 : 0.10,
+            shadowSoft: 18.0,
+            shadowOffset: 8.0,
+            bezelShine: mode === "bezel" ? (isDark ? 0.70 : 0.60) : 0.0,
             lightAngle: -0.78
         })
         readonly property var switchOptics: ({

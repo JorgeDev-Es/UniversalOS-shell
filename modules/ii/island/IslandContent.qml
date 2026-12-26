@@ -52,6 +52,8 @@ Item {
     // Which screen this notch is on, and whether the keyboard belongs to it: a key-driven open
     // is one sheet on one monitor, and only that one may take the keyboard or give it back.
     property ShellScreen screenData: null
+    property bool windowVisible: true
+    property var monitorData: null
     readonly property bool keyScreen: root.screenData === null
         || IslandController.keyboardScreen === ""
         || IslandController.keyboardScreen === root.screenData.name
@@ -507,6 +509,14 @@ Item {
         glassMode: Appearance.liquidGlass.mode
         darkMode: Appearance.liquidGlass.isDark
         optics: root.open ? Appearance.liquidGlass.panelOptics : Appearance.liquidGlass.rodOptics
+        useCompositorPlugin: Appearance.liquidGlass.enabled && root.windowVisible && !root.holeOpen && !GlobalStates.gridOver && !(IslandController.addressOut && root.view === "address")
+        compositorId: "shell:island:" + (root.screenData?.name ?? "default")
+        compositorMonitor: root.screenData?.name ?? ""
+        compositorX: (root.monitorData?.x ?? 0) + ((root.screenData?.width ?? 1920) - root.width) * 0.5
+        compositorY: (root.monitorData?.y ?? 0) + IslandController.effectiveTopMargin
+        shadowEnabled: root.open
+        interactive: !root.open
+        designUnit: 0.85
         hoverWobble: Appearance.liquidGlass.enabled && !root.open && !root.holeOpen
         dropletEnabled: Appearance.liquidGlass.enabled && !root.open && !root.holeOpen
         dropletAngle: 0.0

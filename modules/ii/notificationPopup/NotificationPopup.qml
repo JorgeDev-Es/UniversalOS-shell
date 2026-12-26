@@ -79,8 +79,10 @@ Scope {
             left: root.isLeft
             right: root.isRight
         }
-        implicitWidth: Appearance.sizes.notificationPopupWidth + 40
+        implicitWidth: Appearance.sizes.notificationPopupWidth + 56
         implicitHeight: Math.round(dock.cap) + 34 + dock.pad * 2 + 40
+
+        readonly property var monitorData: HyprlandData.monitors.find(m => m.name === root.screen?.name)
 
         // Input only where something is: the panel, or the corner door.
         mask: Region {
@@ -151,8 +153,8 @@ Scope {
         Item {
             id: dock
             readonly property int pad: 8
-            readonly property int sideMargin: Appearance.liquidGlass.enabled ? 12 : 0
-            readonly property int edgeMargin: Appearance.liquidGlass.enabled ? 12 : 0
+            readonly property int sideMargin: Appearance.liquidGlass.enabled ? 16 : 0
+            readonly property int edgeMargin: Appearance.liquidGlass.enabled ? 14 : 0
             readonly property string dockEdge: root.isCenter
                 ? (root.isBottom ? "bottom" : "top")
                 : `${root.isBottom ? "bottom" : "top"}-${root.isLeft ? "left" : "right"}`
@@ -166,7 +168,6 @@ Scope {
             width: Appearance.sizes.notificationPopupWidth
             height: root.showing ? (root.centerOpen ? 34 : 0) + dock.listHeight + pad * 2 : 0
             visible: root.showing || height > 0
-            clip: true
             Behavior on height {
                 // Arrivals and stacks unfolding animate here; a single row expanding animates
                 // in the row, and the panel follows it exactly (Notifications.expanding).
@@ -188,6 +189,12 @@ Scope {
                 anchors.fill: parent
                 edge: dock.dockEdge
                 floating: Appearance.liquidGlass.enabled
+                useCompositorPlugin: Appearance.liquidGlass.enabled && root.visible && dock.visible && dock.height > 2
+                compositorId: "shell:notifications"
+                compositorMonitor: root.screen?.name ?? ""
+                compositorX: (root.monitorData?.x ?? 0) + (root.isRight ? ((root.screen?.width ?? 1920) - dock.sideMargin - dock.width) : (root.isLeft ? dock.sideMargin : ((root.screen?.width ?? 1920) - dock.width) * 0.5))
+                compositorY: (root.monitorData?.y ?? 0) + (root.isTop ? dock.edgeMargin : ((root.screen?.height ?? 1200) - dock.edgeMargin - dock.height))
+                designUnit: 0.85
                 cornerRadius: Appearance.liquidGlass.enabled ? 28 : Appearance.rounding.verylarge
                 fillet: Appearance.liquidGlass.enabled ? 0 : 12
                 color: Appearance.colors.colPanelFrost
@@ -219,6 +226,12 @@ Scope {
                 anchors.fill: parent
                 onClicked: root.openCenter()
             }
+
+            // Inner clip keeps rows inside the panel without cutting DockedRect's soft outer shadow.
+            Item {
+                id: dockContent
+                anchors.fill: parent
+                clip: true
 
             // Centre header: count, silent, clear.
             Item {
@@ -300,6 +313,7 @@ Scope {
                 popup: false
                 flat: true
                 clip: true
+            }
             }
         }
 

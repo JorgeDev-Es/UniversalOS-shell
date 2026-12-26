@@ -79,6 +79,7 @@ Scope {
             id: menuWindow
 
             screen: GlobalStates.desktopMenuScreen ?? Quickshell.screens[0]
+            readonly property var monitorData: HyprlandData.monitors.find(m => m.name === menuWindow.screen?.name)
 
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
@@ -179,11 +180,20 @@ Scope {
                     surfaceColor: Appearance.liquidGlass.surfaceColor
                     prismColor: Appearance.liquidGlass.prismColor
                     prismStrength: Appearance.liquidGlass.prismStrength
+                    minCompositorAlpha: 0.05
                     optics: Appearance.liquidGlass.panelOptics
                     borderAlpha: Appearance.liquidGlass.panelOptics.borderAlpha
                     borderWidth: Appearance.liquidGlass.panelOptics.borderWidth
                     radius: menuCard.radius
                     color: Appearance.colors.colPanelFrost
+                    useCompositorPlugin: Appearance.liquidGlass.enabled && menuWindow.visible && menuCard.opacity > 0.01
+                    compositorId: "shell:desktopMenu"
+                    compositorMonitor: menuWindow.screen?.name ?? ""
+                    compositorX: (menuWindow.monitorData?.x ?? 0) + menuCard.x + menuCard.width * (1.0 - menuCard.scale) * 0.5
+                    compositorY: (menuWindow.monitorData?.y ?? 0) + menuCard.y + menuCard.height * (1.0 - menuCard.scale) * 0.5
+                    opacity: menuCard.opacity
+                    shadowEnabled: true
+                    interactive: false
                 }
 
                 scale: 0.85

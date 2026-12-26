@@ -51,6 +51,7 @@ Item {
         surfaceColor: Appearance.liquidGlass.surfaceColor
         prismColor: Appearance.liquidGlass.prismColor
         prismStrength: Appearance.liquidGlass.prismStrength
+        minCompositorAlpha: 0.05
         optics: Appearance.liquidGlass.pillOptics
         borderAlpha: tag.selected ? 0.55 : Appearance.liquidGlass.pillOptics.borderAlpha
         borderWidth: Appearance.liquidGlass.pillOptics.borderWidth
@@ -61,7 +62,7 @@ Item {
         dropletEnabled: !tag.editing && !tag.ghost
         dropletAmount: tag.hovered && !tag.editing ? 0.85 : 0.0
         dropletSizeRatio: 0.26
-        shadowEnabled: true
+        shadowEnabled: false
         rimColor: tag.selected ? Qt.alpha(Tacit.accent, 0.85) : Appearance.liquidGlass.rimPrimary
     }
     Rectangle {

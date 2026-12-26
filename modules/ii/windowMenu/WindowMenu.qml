@@ -97,6 +97,7 @@ Scope {
             }
 
             screen: Quickshell.screens.find(s => s.name === menuWindow.m?.monitor) ?? Quickshell.screens[0]
+            readonly property var monitorData: HyprlandData.monitors.find(m => m.name === menuWindow.screen?.name)
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0
@@ -186,11 +187,20 @@ Scope {
                     surfaceColor: Appearance.liquidGlass.surfaceColor
                     prismColor: Appearance.liquidGlass.prismColor
                     prismStrength: Appearance.liquidGlass.prismStrength
+                    minCompositorAlpha: 0.05
                     optics: Appearance.liquidGlass.panelOptics
                     borderAlpha: Appearance.liquidGlass.panelOptics.borderAlpha
                     borderWidth: Appearance.liquidGlass.panelOptics.borderWidth
                     radius: card.radius
                     color: Appearance.colors.colPanelFrost
+                    useCompositorPlugin: Appearance.liquidGlass.enabled && menuWindow.visible && card.opacity > 0.01
+                    compositorId: "shell:windowMenu"
+                    compositorMonitor: menuWindow.screen?.name ?? ""
+                    compositorX: (menuWindow.monitorData?.x ?? 0) + card.x + card.width * (1.0 - card.scale) * 0.5
+                    compositorY: (menuWindow.monitorData?.y ?? 0) + card.y + card.height * (1.0 - card.scale) * 0.5
+                    opacity: card.opacity
+                    shadowEnabled: true
+                    interactive: false
                 }
                 scale: 0.94
                 opacity: 0

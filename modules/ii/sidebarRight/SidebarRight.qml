@@ -73,6 +73,8 @@ Scope {
             }
         }
 
+        readonly property var monitorData: HyprlandData.monitors.find(m => m.name === panelWindow.screen?.name)
+
         Connections {
             target: GlobalFocusGrab
             function onDismissed() {
@@ -84,7 +86,7 @@ Scope {
         // Bottom-right corner, sized to its content (see SidebarRightContent.qml). The window
         // is the body plus one cove on the left and one above (DockedRect corner mode).
         readonly property int cove: 12
-        implicitWidth: sidebarWidth + cove + (Appearance.liquidGlass.enabled ? cove : 0)
+        implicitWidth: sidebarWidth + (Appearance.liquidGlass.enabled ? 40 : cove)
         // What the panel may never exceed: the screen minus the notch's reserved height. Past it the panel scrolls
         // its own content (SidebarRightContent.qml), because anything above the window's top
         // edge is outside the layer surface, where nothing is drawn and nothing is clickable.
@@ -133,7 +135,7 @@ Scope {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                clip: true
+                clip: entranceWrapper.offsetScale > 0.001
 
                 readonly property bool open: GlobalStates.sidebarRightOpen
                 readonly property real contentHeight: (sidebarContentLoader.item?.implicitHeight ?? 0) + panelWindow.cove
@@ -170,9 +172,9 @@ Scope {
                         left: parent.left
                         right: parent.right
                         bottom: parent.bottom
-                        leftMargin: panelWindow.cove
-                        rightMargin: Appearance.liquidGlass.enabled ? panelWindow.cove : 0
-                        bottomMargin: Appearance.liquidGlass.enabled ? panelWindow.cove : 0
+                        leftMargin: Appearance.liquidGlass.enabled ? 24 : panelWindow.cove
+                        rightMargin: Appearance.liquidGlass.enabled ? 16 : 0
+                        bottomMargin: Appearance.liquidGlass.enabled ? 18 : 0
                     }
                     // No Behavior here: the content animates its own height (the date/calendar
                     // group on the standard curve), and the panel follows it frame by frame. A
@@ -188,6 +190,11 @@ Scope {
 
                     sourceComponent: SidebarRightContent {
                         maxHeight: panelWindow.panelMaxHeight
+                        compositorEnabled: panelWindow.visible && entranceWrapper.offsetScale < 0.995
+                        compositorMonitor: panelWindow.screen?.name ?? ""
+                        screenRightEdge: (panelWindow.monitorData?.x ?? 0) + (panelWindow.screen?.width ?? 1920) - (Appearance.liquidGlass.enabled ? 16 : 0)
+                        screenBottomEdge: (panelWindow.monitorData?.y ?? 0) + (panelWindow.screen?.height ?? 1200) - (Appearance.liquidGlass.enabled ? 18 : 0)
+                        slideOffsetY: entranceWrapper.contentHeight * entranceWrapper.offsetScale
                     }
                 }
             }

@@ -348,6 +348,11 @@ Item {
     readonly property color colPillOff: Appearance.liquidGlass.enabled ? Appearance.liquidGlass.pillFill : ColorUtils.mix(Tacit.inkMain, Tacit.ground, 0.05)
     readonly property color colPillOffHover: Appearance.liquidGlass.enabled ? Appearance.liquidGlass.pillFillHover : ColorUtils.mix(Tacit.inkMain, Tacit.ground, 0.07)
     property real maxHeight: 700
+    property bool compositorEnabled: false
+    property string compositorMonitor: ""
+    property real screenRightEdge: 0
+    property real screenBottomEdge: 0
+    property real slideOffsetY: 0
     // The toggles block is the panel's measure: seven height.action cells — six
     // secondaries in the row with the dots as the seventh — close it; the primary
     // square's two pills split the same width. The sliders, row and drawer's grid all
@@ -422,6 +427,12 @@ Item {
                 anchors.fill: parent
                 edge: "bottom-right"
                 floating: Appearance.liquidGlass.enabled
+                useCompositorPlugin: Appearance.liquidGlass.enabled && root.compositorEnabled
+                compositorId: "shell:sidebarRight"
+                compositorMonitor: root.compositorMonitor
+                compositorX: root.screenRightEdge - dockedBg.width
+                compositorY: root.screenBottomEdge - dockedBg.height + root.slideOffsetY
+                designUnit: 0.85
                 cornerRadius: Appearance.liquidGlass.enabled ? 32 : sidebarRightBackground.radius
                 fillet: Appearance.liquidGlass.enabled ? 0 : 12
                 // The rule's own role: a shell surface that floats over apps is the frost.
@@ -922,12 +933,17 @@ Item {
                     surfaceColor: Appearance.liquidGlass.surfaceColor
                     prismColor: Appearance.liquidGlass.prismColor
                     prismStrength: Appearance.liquidGlass.prismStrength
+                    minCompositorAlpha: 0.05
                     optics: Appearance.liquidGlass.panelOptics
                     borderAlpha: Appearance.liquidGlass.panelOptics.borderAlpha
                     borderWidth: Appearance.liquidGlass.panelOptics.borderWidth
+                    backdropEffect: root.backdropEffect
+                    backdropLive: false
+                    interactive: false
+                    designUnit: 0.85
                     radius: submenuCard.radius
                     color: Appearance.colors.colPanelFrost
-                    shadowEnabled: true
+                    shadowEnabled: false
                 }
 
                 Behavior on y {
