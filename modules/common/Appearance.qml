@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import UniversalOS.LiquidGlass 1.0
 import qs.modules.common.functions
 pragma Singleton
 pragma ComponentBehavior: Bound
@@ -194,19 +195,19 @@ Singleton {
         // mixes they replace only fitted the dark dusk palette and in light mode made the main ink
         // paler than the secondary one. Used in place of colSubtext plus opacity (Lc 35-51).
         property color colInkMain: (Config?.options.appearance.liquidGlass ?? true) && !root.liquidGlass.isDark
-            ? root.inkFor(92, "#eef2f6")
+            ? root.inkFor(92, "#f2f2f3")
             : root.inkFor(92)
         property color colInkSecondary: (Config?.options.appearance.liquidGlass ?? true) && !root.liquidGlass.isDark
-            ? root.inkFor(85, "#eef2f6")
+            ? root.inkFor(85, "#f2f2f3")
             : root.inkFor(85)
         property color colInkMeta: (Config?.options.appearance.liquidGlass ?? true) && !root.liquidGlass.isDark
-            ? root.inkFor(75, "#eef2f6")
+            ? root.inkFor(75, "#f2f2f3")
             : root.inkFor(75)
         property color colInkFaint: (Config?.options.appearance.liquidGlass ?? true) && !root.liquidGlass.isDark
-            ? root.inkFor(60, "#eef2f6")
+            ? root.inkFor(60, "#f2f2f3")
             : root.inkFor(60)
         property color colInkDivider: (Config?.options.appearance.liquidGlass ?? true) && !root.liquidGlass.isDark
-            ? root.inkFor(16, "#eef2f6")
+            ? root.inkFor(16, "#f2f2f3")
             : root.inkFor(16)
         // a failure, said without alarm: the palette's error pulled halfway to its accent
         property color colClay: ColorUtils.mix(m3colors.m3error, m3colors.m3primary, 0.5)
@@ -280,12 +281,12 @@ Singleton {
         // invisible and the controls floated. Alpha 0.72 stays above the blur threshold (0.64).
         // With iOS 27 Liquid Glass enabled, surfaces become luminous translucent optical glass
         // (base alpha 0.66, scaled on bright wallpapers by seeThroughScale).
-        // Apple Liquid Glass: ultra-translucent crystal glass (~22% dark tint / ~45% light tint)
-        // so the wallpaper and desktop shine clearly through the glass.
+        // Neutral Editorial Light / Editorial Dark Liquid Glass panel frost:
+        // clean neutral crystal with zero blue cast so wallpapers & content show faithfully.
         property color colPanelFrost: (Config?.options.appearance.liquidGlass ?? true)
             ? (root.liquidGlass.isDark
-                ? ColorUtils.transparentize(ColorUtils.mix(m3colors.m3surfaceContainerLowest, m3colors.m3surfaceBright, 0.22), 0.78 * root.seeThroughScale)
-                : ColorUtils.transparentize("#f8fafc", 0.55))
+                ? ColorUtils.transparentize(ColorUtils.mix("#141416", m3colors.m3surfaceContainerLowest, 0.50), 0.76 * root.seeThroughScale)
+                : ColorUtils.transparentize("#fafafa", 0.50))
             : ColorUtils.transparentize(m3colors.m3surfaceContainerHigh, 0.24 * root.seeThroughScale)
         property color colSurfaceContainerLow: ColorUtils.solveOverlayColor(m3colors.m3background, m3colors.m3surfaceContainerLow, 1 - root.contentTransparency)
         property color colSurfaceContainer: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, 1 - root.contentTransparency)
@@ -315,89 +316,124 @@ Singleton {
         property color colOnErrorContainer: m3colors.m3onErrorContainer
     }
 
-    // Apple Liquid Glass design tokens (gentpan/liquidglass): crystal-clear translucency,
-    // bright white specular rim, subtle chromatic edge dispersion, and harmonic springs.
+    // Synchronize system UniversalOS.LiquidGlass theme singleton with shell Light/Dark & Mode settings
+    Binding {
+        target: LiquidGlassTheme
+        property: "darkMode"
+        value: root.liquidGlass.isDark
+    }
+    Binding {
+        target: LiquidGlassTheme
+        property: "defaultMode"
+        value: root.liquidGlass.mode
+    }
+
+    // UniversalOS Professional Liquid Glass design tokens:
+    // Editorial Light ("Paper") + Clear mode by default, seamlessly toggleable to Editorial Dark ("Aurora")
+    // and tunable across Clear / Bezel / Frosted / Tinted optical modes via UniversalOS.LiquidGlass.
     liquidGlass: QtObject {
         property bool enabled: Config?.options.appearance.liquidGlass ?? true
+        readonly property string mode: Config?.options.appearance.liquidGlassMode || "clear"
         readonly property bool isDark: (Config?.options.appearance.liquidGlassTone === "dark")
             ? true
-            : ((Config?.options.appearance.liquidGlassTone === "light") ? false : m3colors.darkmode)
+            : ((Config?.options.appearance.liquidGlassTone === "auto") ? m3colors.darkmode : false)
+        readonly property var palette: LiquidGlassTheme.paletteFor(isDark, "")
+        property color surfaceColor: isDark ? "#141416" : "#f2f2f3"
         property color tint: colors.colPanelFrost
-        property color tintTop: ColorUtils.transparentize("#ffffff", isDark ? 0.90 : 0.65)
-        property color tintBottom: ColorUtils.transparentize(m3colors.m3surfaceContainerLowest, isDark ? 0.80 : 0.92)
-        property color rimPrimary: ColorUtils.transparentize("#ffffff", isDark ? 0.22 : 0.08)
-        property color rimSecondary: ColorUtils.transparentize(ColorUtils.mix("#7dd3fc", m3colors.m3primary, 0.45), isDark ? 0.48 : 0.38)
-        property color rimCounter: ColorUtils.transparentize(ColorUtils.mix("#f0abfc", m3colors.m3tertiary, 0.45), isDark ? 0.58 : 0.48)
-        property color innerGlow: ColorUtils.transparentize("#ffffff", isDark ? 0.74 : 0.48)
-        property color shadow: ColorUtils.transparentize("#000000", isDark ? 0.52 : 0.76)
-        property color pillFill: ColorUtils.transparentize("#ffffff", isDark ? 0.90 : 0.56)
-        property color pillFillHover: ColorUtils.transparentize("#ffffff", isDark ? 0.82 : 0.40)
-        property color pillFillActive: ColorUtils.transparentize(m3colors.m3primary, isDark ? 0.20 : 0.14)
-        property color pillFillActiveHover: ColorUtils.transparentize(m3colors.m3primary, isDark ? 0.10 : 0.06)
-        property color pillBorder: ColorUtils.transparentize("#ffffff", isDark ? 0.72 : 0.30)
-        property color pillBorderActive: ColorUtils.transparentize("#ffffff", isDark ? 0.36 : 0.12)
-        property color sliderTrack: ColorUtils.transparentize(isDark ? "#ffffff" : "#0f172a", isDark ? 0.86 : 0.86)
-        property color sliderFill: m3colors.m3primary
+        property color tintTop: ColorUtils.transparentize("#ffffff", isDark ? 0.90 : 0.52)
+        property color tintBottom: ColorUtils.transparentize(isDark ? "#0d0d0f" : "#d6d6d8", isDark ? 0.80 : 0.84)
+        property color rimPrimary: ColorUtils.transparentize("#ffffff", isDark ? 0.72 : 0.48)
+        property color rimSecondary: ColorUtils.transparentize(ColorUtils.mix("#e4e4e7", m3colors.m3primary, 0.25), isDark ? 0.76 : 0.62)
+        property color rimCounter: ColorUtils.transparentize(ColorUtils.mix("#d4d4d8", m3colors.m3tertiary, 0.20), isDark ? 0.80 : 0.68)
+        property color prismColor: "#f2f2f5"
+        property real prismStrength: 0.72
+        property color innerGlow: ColorUtils.transparentize("#ffffff", isDark ? 0.82 : 0.56)
+        property color shadow: ColorUtils.transparentize("#000000", isDark ? 0.52 : 0.78)
+        property color pillFill: isDark
+            ? ColorUtils.transparentize("#ffffff", 0.90)
+            : ColorUtils.transparentize("#ffffff", 0.42)
+        property color pillFillHover: isDark
+            ? ColorUtils.transparentize("#ffffff", 0.82)
+            : ColorUtils.transparentize("#ffffff", 0.22)
+        property color pillFillActive: ColorUtils.transparentize(isDark ? m3colors.m3primary : "#3b82f6", isDark ? 0.20 : 0.10)
+        property color pillFillActiveHover: ColorUtils.transparentize(isDark ? m3colors.m3primary : "#2563eb", isDark ? 0.10 : 0.04)
+        property color pillBorder: isDark
+            ? ColorUtils.transparentize("#ffffff", 0.86)
+            : ColorUtils.transparentize("#ffffff", 0.56)
+        property color pillBorderActive: ColorUtils.transparentize("#ffffff", isDark ? 0.72 : 0.38)
+        property color sliderTrack: ColorUtils.transparentize(isDark ? "#ffffff" : "#0f172a", isDark ? 0.86 : 0.80)
+        property color sliderFill: isDark ? m3colors.m3primary : "#3b82f6"
         property int panelRadius: 30
         property int cardRadius: 22
         property int controlRadius: 20
         property int capsuleRadius: 9999
 
-        // Optical presets (refraction px, bezel fraction, squircle curvature, IOR, chroma, specular, specularWidth px, lightAngle deg)
+        // Professional optical presets for UniversalOS.LiquidGlass (Clear default, customizable)
         readonly property var panelOptics: ({
-            refraction: 26,
-            bezel: 0.35,
-            curvature: 4.0,
-            ior: 1.5,
-            chroma: 0.18,
-            blur: 1.0,
-            specular: 0.85,
-            specularWidth: 2.0,
-            lightAngle: -120.0
+            refract: 38.0,
+            dispersion: 0.16,
+            magnify: 0.08,
+            bevel: 54.0,
+            rim: isDark ? 0.70 : 0.62,
+            rimWidth: 1.0,
+            fresnel: 0.042,
+            borderAlpha: 0.0,
+            borderWidth: 0.0,
+            caustic: 0.10,
+            inner: isDark ? 0.12 : 0.085,
+            topRefl: isDark ? 0.28 : 0.18,
+            bezelShine: mode === "bezel" ? (isDark ? 0.68 : 0.58) : 0.0,
+            lightAngle: -0.78
         })
         readonly property var rodOptics: ({
-            refraction: 22,
-            bezel: 0.95,
-            curvature: 2.5,
-            ior: 1.5,
-            chroma: 0.22,
-            blur: 0.0,
-            specular: 0.92,
-            specularWidth: 2.4,
-            lightAngle: -120.0
+            refract: 42.0,
+            dispersion: 0.20,
+            magnify: 0.14,
+            bevel: 56.0,
+            rim: isDark ? 0.74 : 0.66,
+            rimWidth: 1.02,
+            fresnel: 0.046,
+            borderAlpha: 0.0,
+            borderWidth: 0.0,
+            caustic: 0.11,
+            inner: isDark ? 0.12 : 0.085,
+            topRefl: isDark ? 0.30 : 0.18,
+            bezelShine: mode === "bezel" ? (isDark ? 0.72 : 0.62) : 0.0,
+            lightAngle: -0.78
         })
         readonly property var pillOptics: ({
-            refraction: 16,
-            bezel: 0.55,
-            curvature: 3.5,
-            ior: 1.5,
-            chroma: 0.18,
-            blur: 0.0,
-            specular: 0.80,
-            specularWidth: 1.8,
-            lightAngle: -120.0
+            refract: 36.0,
+            dispersion: 0.18,
+            magnify: 0.12,
+            bevel: 50.0,
+            rim: isDark ? 0.70 : 0.62,
+            rimWidth: 0.98,
+            fresnel: 0.042,
+            borderAlpha: 0.0,
+            borderWidth: 0.0,
+            caustic: 0.10,
+            inner: isDark ? 0.11 : 0.08,
+            topRefl: isDark ? 0.26 : 0.16,
+            bezelShine: mode === "bezel" ? (isDark ? 0.68 : 0.56) : 0.0,
+            lightAngle: -0.78
         })
         readonly property var switchOptics: ({
-            refraction: 10,
-            bezel: 0.90,
-            curvature: 3.0,
-            ior: 1.5,
-            chroma: 0.20,
-            blur: 0.0,
-            specular: 0.82,
-            specularWidth: 1.5,
-            lightAngle: -120.0
+            refract: 26.0,
+            dispersion: 0.20,
+            magnify: 0.18,
+            bevel: 46.0,
+            rim: 0.72,
+            frostBlur: 0.0,
+            lightAngle: -0.78
         })
         readonly property var sliderOptics: ({
-            refraction: 8,
-            bezel: 0.90,
-            curvature: 3.0,
-            ior: 1.5,
-            chroma: 0.18,
-            blur: 0.0,
-            specular: 0.80,
-            specularWidth: 1.5,
-            lightAngle: -120.0
+            refract: 24.0,
+            dispersion: 0.18,
+            magnify: 0.16,
+            bevel: 44.0,
+            rim: 0.70,
+            frostBlur: 0.0,
+            lightAngle: -0.78
         })
         readonly property var spring: ({
             lensStiffness: 520,

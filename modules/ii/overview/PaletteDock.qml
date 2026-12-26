@@ -304,7 +304,9 @@ Item {
     // wash, the brighter wash, the sand wash), so the steps hold on any palette. The panel inks are set for a darker
     // ground; here they came out at Lc 85 closed and 84 open, one step. Closed 60 (a mark), open 80, lit 92 (the
     // main ink's level); a closed program's name 75, the floor for small text.
-    readonly property color groundDock: Appearance.m3colors.m3surfaceContainerHigh
+    readonly property color groundDock: (Appearance.liquidGlass.enabled && !Appearance.liquidGlass.isDark)
+        ? "#f2f2f3"
+        : Appearance.m3colors.m3surfaceContainerHigh
     readonly property color inkClosed: Appearance.inkFor(60, root.groundDock)
     readonly property color inkClosedName: Appearance.inkFor(75, root.groundDock)
     readonly property color inkOpen: Appearance.inkFor(80, ColorUtils.mix(Appearance.m3colors.m3onSurface, root.groundDock, 0.12))
@@ -457,10 +459,9 @@ Item {
                 readonly property bool lit: pill.open && (pill.here || pill.peeked)
                 readonly property color ink: pill.hot ? root.inkHot : pill.lit ? root.inkLit : pill.open ? root.inkOpen : root.inkClosed
                 // closed programs bare, open ones on the wash ("on"), a step brighter where you are or peeked; pointed
-                // at, a closed one in sand
+                // at, a closed one in sand — pure frosted washes with no unnecessary white outlines
                 color: pill.hot ? root.colSandWash : pill.lit ? root.colWashLit : pill.open ? root.colWash : "transparent"
-                border.width: Appearance.liquidGlass.enabled && (pill.open || pill.hot) ? 1 : 0
-                border.color: pill.hot ? Appearance.liquidGlass.pillBorderActive : (pill.lit ? Appearance.liquidGlass.rimPrimary : Appearance.liquidGlass.pillBorder)
+                border.width: 0
                 opacity: pill.swept
                 // sunk a little while pressed
                 scale: (0.92 + 0.08 * pill.swept) * (pillArea.pressed ? 0.95 : 1) * (pill.taking ? 1.08 : 1)

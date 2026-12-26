@@ -13,6 +13,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Bluetooth
 import UniversalOS.Kit
+import UniversalOS.LiquidGlass 1.0
 import qs.modules.ii.sidebarRight.bluetoothDevices
 import qs.modules.ii.sidebarRight.vpn
 import qs.modules.ii.sidebarRight.nightLight
@@ -916,11 +917,17 @@ Item {
                 LiquidGlassSurface {
                     anchors.fill: parent
                     visible: Appearance.liquidGlass.enabled
+                    mode: Appearance.liquidGlass.mode
+                    darkMode: Appearance.liquidGlass.isDark
+                    surfaceColor: Appearance.liquidGlass.surfaceColor
+                    prismColor: Appearance.liquidGlass.prismColor
+                    prismStrength: Appearance.liquidGlass.prismStrength
                     optics: Appearance.liquidGlass.panelOptics
+                    borderAlpha: Appearance.liquidGlass.panelOptics.borderAlpha
+                    borderWidth: Appearance.liquidGlass.panelOptics.borderWidth
                     radius: submenuCard.radius
                     color: Appearance.colors.colPanelFrost
-                    shadowBlur: 24
-                    shadowOffset: Qt.vector2d(0, 8)
+                    shadowEnabled: true
                 }
 
                 Behavior on y {
@@ -1193,6 +1200,8 @@ Item {
                 LiquidGlassLens {
                     anchors.fill: parent
                     visible: glassDragArea.pressed
+                    darkMode: Appearance.liquidGlass.isDark
+                    surfaceColor: Appearance.liquidGlass.surfaceColor
                     sourceItem: glassTrackSource
                     live: true
                     optics: Appearance.liquidGlass.sliderOptics
@@ -1200,8 +1209,6 @@ Item {
                     tintColor: ColorUtils.transparentize("#ffffff", 0.86)
                     rimColor: Appearance.liquidGlass.rimPrimary
                     shadowEnabled: true
-                    shadowBlur: 14
-                    shadowOffset: Qt.vector2d(0, 3)
                     useExplicitOffset: true
                     sourceOffsetX: glassThumb.x
                     sourceOffsetY: glassThumb.y

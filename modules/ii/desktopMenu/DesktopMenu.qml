@@ -12,6 +12,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import UniversalOS.LiquidGlass 1.0
 
 Scope {
     id: root
@@ -173,6 +174,14 @@ Scope {
                 LiquidGlassSurface {
                     anchors.fill: parent
                     visible: Appearance.liquidGlass.enabled
+                    mode: Appearance.liquidGlass.mode
+                    darkMode: Appearance.liquidGlass.isDark
+                    surfaceColor: Appearance.liquidGlass.surfaceColor
+                    prismColor: Appearance.liquidGlass.prismColor
+                    prismStrength: Appearance.liquidGlass.prismStrength
+                    optics: Appearance.liquidGlass.panelOptics
+                    borderAlpha: Appearance.liquidGlass.panelOptics.borderAlpha
+                    borderWidth: Appearance.liquidGlass.panelOptics.borderWidth
                     radius: menuCard.radius
                     color: Appearance.colors.colPanelFrost
                 }

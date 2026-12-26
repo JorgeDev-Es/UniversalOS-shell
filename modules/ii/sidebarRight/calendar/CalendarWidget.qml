@@ -91,7 +91,7 @@ Item {
                     text: "chevron_left"
                     iconSize: Appearance.font.pixelSize.larger
                     horizontalAlignment: Text.AlignHCenter
-                    color: Appearance.colors.colOnLayer1
+                    color: Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.colors.colOnLayer1
                 }
             }
             CalendarHeaderButton {
@@ -104,7 +104,7 @@ Item {
                     text: "chevron_right"
                     iconSize: Appearance.font.pixelSize.larger
                     horizontalAlignment: Text.AlignHCenter
-                    color: Appearance.colors.colOnLayer1
+                    color: Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.colors.colOnLayer1
                 }
             }
             // The week strip's toggle: fold the month out, fold it back in.
@@ -119,7 +119,7 @@ Item {
                     text: expanded ? "expand_more" : "expand_less"
                     iconSize: Appearance.font.pixelSize.larger
                     horizontalAlignment: Text.AlignHCenter
-                    color: Appearance.colors.colOnLayer1
+                    color: Appearance.liquidGlass.enabled ? Tacit.inkMain : Appearance.colors.colOnLayer1
                 }
             }
         }

@@ -504,7 +504,13 @@ Item {
         anchors.fill: parent
         visible: !GlobalStates.gridOver
         floating: Appearance.liquidGlass.enabled && !root.holeOpen
+        glassMode: Appearance.liquidGlass.mode
+        darkMode: Appearance.liquidGlass.isDark
         optics: root.open ? Appearance.liquidGlass.panelOptics : Appearance.liquidGlass.rodOptics
+        hoverWobble: Appearance.liquidGlass.enabled && !root.open && !root.holeOpen
+        dropletEnabled: Appearance.liquidGlass.enabled && !root.open && !root.holeOpen
+        dropletAngle: 0.0
+        dropletSizeRatio: 0.36
         cornerRadius: root.radius
         fillet: Appearance.liquidGlass.enabled && !root.holeOpen ? 0 : root.fillet
         // the sign-in's page window shows through here
@@ -522,6 +528,17 @@ Item {
         // it read as a black fringe down the right wall and around the bottom-right curve.
         // The frost over the compositor blur is the separation.
         borderWidth: 0
+
+        Connections {
+            target: root
+            function onOpenChanged() {
+                if (!Appearance.liquidGlass.enabled || root.holeOpen)
+                    return;
+                background.triggerGlow(0, 0);
+                if (!root.open)
+                    background.triggerDropletPulse(0.42);
+            }
+        }
     }
     // The fold's first step: the body's colour fades in over the page through the hole, so the page leaves without a
     // cut, and the fold follows as soon as it has gone (closed in one frame, then the empty sheet waited for the page:

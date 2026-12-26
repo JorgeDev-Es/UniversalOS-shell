@@ -1,6 +1,7 @@
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import UniversalOS.LiquidGlass 1.0
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
@@ -166,17 +167,16 @@ Switch {
             anchors.fill: parent
             visible: root.glassMode && thumbHost.p > 0.01
             opacity: thumbHost.p
+            darkMode: Appearance.liquidGlass.isDark
+            surfaceColor: Appearance.liquidGlass.surfaceColor
             sourceItem: trackHost
             live: true
             optics: Appearance.liquidGlass.switchOptics
-            refraction: Appearance.liquidGlass.switchOptics.refraction * root.scale
-            specularWidth: Math.max(1.0, Appearance.liquidGlass.switchOptics.specularWidth * root.scale)
+            refract: Appearance.liquidGlass.switchOptics.refract * root.scale
             radius: height / 2
             tintColor: ColorUtils.transparentize(root.checked ? root.thumbColor : root.thumbColorOff, 0.82)
             rimColor: Appearance.liquidGlass.rimPrimary
             shadowEnabled: true
-            shadowBlur: 14
-            shadowOffset: Qt.vector2d(0, 3)
             useExplicitOffset: true
             sourceOffsetX: thumbHost.x
             sourceOffsetY: thumbHost.y

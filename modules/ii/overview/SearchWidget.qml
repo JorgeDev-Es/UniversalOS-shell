@@ -1015,8 +1015,7 @@ Item {
                 height: root.rowHeight
                 radius: Appearance.liquidGlass.enabled ? 18 : 17
                 color: root.colWash
-                border.width: Appearance.liquidGlass.enabled ? 1 : 0
-                border.color: Appearance.liquidGlass.pillBorder
+                border.width: 0
                 // the short emphasized curve: an arrow held down hops row after row
                 Behavior on y {
                     enabled: root.settled && !root.rowsChanging
@@ -1088,8 +1087,7 @@ Item {
                     onClicked: root.searchRequested()
                 }
                 color: disc.quiet ? root.colWash : Appearance.colors.colPrimary
-                border.width: Appearance.liquidGlass.enabled ? 1 : 0
-                border.color: disc.quiet ? Appearance.liquidGlass.pillBorder : Appearance.liquidGlass.pillBorderActive
+                border.width: 0
                 Behavior on color {
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                 }

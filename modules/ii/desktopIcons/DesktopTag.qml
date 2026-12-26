@@ -3,6 +3,7 @@ import QtQuick.Effects
 import qs.modules.common
 import qs.modules.common.widgets
 import UniversalOS.Kit as K
+import UniversalOS.LiquidGlass 1.0
 
 /**
  * One Desktop file as a tag: the notch's pill, with its kind (a symbol, or a small picture of the file) and
@@ -45,11 +46,22 @@ Item {
     LiquidGlassSurface {
         anchors.fill: parent
         visible: Appearance.liquidGlass.enabled && !tag.ghost
+        mode: Appearance.liquidGlass.mode
+        darkMode: Appearance.liquidGlass.isDark
+        surfaceColor: Appearance.liquidGlass.surfaceColor
+        prismColor: Appearance.liquidGlass.prismColor
+        prismStrength: Appearance.liquidGlass.prismStrength
+        optics: Appearance.liquidGlass.pillOptics
+        borderAlpha: tag.selected ? 0.55 : Appearance.liquidGlass.pillOptics.borderAlpha
+        borderWidth: Appearance.liquidGlass.pillOptics.borderWidth
         radius: tag.corner
         color: Appearance.colors.colPanelFrost
         interactive: false
-        shadowBlur: 14
-        shadowOffset: Qt.vector2d(0, 4)
+        hoverWobble: tag.hovered && !tag.editing
+        dropletEnabled: !tag.editing && !tag.ghost
+        dropletAmount: tag.hovered && !tag.editing ? 0.85 : 0.0
+        dropletSizeRatio: 0.26
+        shadowEnabled: true
         rimColor: tag.selected ? Qt.alpha(Tacit.accent, 0.85) : Appearance.liquidGlass.rimPrimary
     }
     Rectangle {

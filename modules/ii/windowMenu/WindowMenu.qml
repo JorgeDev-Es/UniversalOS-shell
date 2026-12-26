@@ -8,6 +8,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import UniversalOS.LiquidGlass 1.0
 
 // The menu a right click on a window's top edge opens (WindowBand.menu, asked for by tacit-frame): the screen in small,
 // the places a window can go. The whole card is five places, so nothing has to be aimed at: toward its top the notch
@@ -180,6 +181,14 @@ Scope {
                 LiquidGlassSurface {
                     anchors.fill: parent
                     visible: Appearance.liquidGlass.enabled
+                    mode: Appearance.liquidGlass.mode
+                    darkMode: Appearance.liquidGlass.isDark
+                    surfaceColor: Appearance.liquidGlass.surfaceColor
+                    prismColor: Appearance.liquidGlass.prismColor
+                    prismStrength: Appearance.liquidGlass.prismStrength
+                    optics: Appearance.liquidGlass.panelOptics
+                    borderAlpha: Appearance.liquidGlass.panelOptics.borderAlpha
+                    borderWidth: Appearance.liquidGlass.panelOptics.borderWidth
                     radius: card.radius
                     color: Appearance.colors.colPanelFrost
                 }

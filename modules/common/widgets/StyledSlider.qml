@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import UniversalOS.LiquidGlass 1.0
 import qs.services
 import QtQuick
 import QtQuick.Controls
@@ -219,10 +220,12 @@ Slider {
             animation: Appearance?.animation.elementMoveFast.numberAnimation.createObject(this)
         }
 
-        // gentpan/liquidglass Pattern B: gentle refractive glass lens while pressed/dragged
+        // Refractive Liquid Glass lens while pressed/dragged (system UniversalOS.LiquidGlass)
         LiquidGlassLens {
             anchors.fill: parent
             visible: handle.glassMode && root.pressed
+            darkMode: Appearance.liquidGlass.isDark
+            surfaceColor: Appearance.liquidGlass.surfaceColor
             sourceItem: background
             live: true
             optics: Appearance.liquidGlass.sliderOptics
@@ -230,8 +233,6 @@ Slider {
             tintColor: ColorUtils.transparentize("#ffffff", 0.84)
             rimColor: Appearance.liquidGlass.rimPrimary
             shadowEnabled: true
-            shadowBlur: 14
-            shadowOffset: Qt.vector2d(0, 3)
             useExplicitOffset: true
             sourceOffsetX: handle.x - background.x
             sourceOffsetY: handle.y - background.y

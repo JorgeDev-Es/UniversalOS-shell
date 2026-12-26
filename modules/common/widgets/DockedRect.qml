@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import UniversalOS.LiquidGlass 1.0
 import qs.modules.common
 import qs.modules.common.functions
 
@@ -33,18 +34,28 @@ Item {
     property bool floating: false
     property bool interactive: true
     property bool shadowEnabled: true
+    property string glassMode: Appearance.liquidGlass.mode
+    property bool darkMode: Appearance.liquidGlass.isDark
+    property bool hoverWobble: false
+    property bool dropletEnabled: false
+    property real dropletAngle: 0.0
+    property real dropletAmount: -1.0
+    property real dropletSizeRatio: 0.34
     property var optics: Appearance.liquidGlass.panelOptics
     property Item backdropSource: null
     property ShaderEffectSource backdropEffect: null
     property bool backdropLive: false
     property real backdropSync: 0
+
+    function triggerGlow(lx, ly) { floatingGlass.triggerGlow(lx, ly); }
+    function triggerDropletPulse(durationSec) { floatingGlass.triggerDropletPulse(durationSec); }
     // A rounded hole through the body, in this item's frame (the sign-in's page window shows through it, under the
     // notch: IslandContent). Zero size: none.
     property rect hole: Qt.rect(0, 0, 0, 0)
     property real holeRadius: 16
     readonly property bool holed: root.hole.width > 0 && root.hole.height > 0
     readonly property bool useFloatingGlass: root.floating && !root.holed && root.liquidGlass
-    readonly property real effectiveBorder: root.borderWidth > 0 ? root.borderWidth : (root.liquidGlass ? 1.35 : 0)
+    readonly property real effectiveBorder: root.borderWidth > 0 ? root.borderWidth : (root.liquidGlass ? 1.0 : 0)
 
     function withAlpha(c, a) {
         const q = Qt.color(c);
@@ -173,16 +184,29 @@ Item {
     readonly property real br: Math.min(root.cornerRadius, root.depth / 2, root.edgeLength / 2)
 
     LiquidGlassSurface {
+        id: floatingGlass
         anchors.fill: parent
         visible: root.useFloatingGlass
+        mode: root.glassMode
+        darkMode: root.darkMode
         color: root.color
+        surfaceColor: Appearance.liquidGlass.surfaceColor
+        prismColor: Appearance.liquidGlass.prismColor
+        prismStrength: Appearance.liquidGlass.prismStrength
         radius: root.br
         optics: root.optics
+        borderAlpha: root.optics?.borderAlpha !== undefined ? root.optics.borderAlpha : 0.0
+        borderWidth: root.optics?.borderWidth !== undefined ? root.optics.borderWidth : 0.0
         backdropSource: root.backdropSource
         backdropEffect: root.backdropEffect
         backdropLive: root.backdropLive
         backdropSync: root.backdropSync
         interactive: root.interactive
+        hoverWobble: root.hoverWobble
+        dropletEnabled: root.dropletEnabled
+        dropletAngle: root.dropletAngle
+        dropletAmount: root.dropletAmount
+        dropletSizeRatio: root.dropletSizeRatio
         shadowEnabled: root.shadowEnabled
     }
 

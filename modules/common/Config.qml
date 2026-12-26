@@ -222,7 +222,8 @@ Singleton {
 
             property JsonObject appearance: JsonObject {
                 property bool liquidGlass: true
-                property string liquidGlassTone: "auto" // "auto" | "light" | "dark"
+                property string liquidGlassTone: "light" // "light" (Editorial Light) | "dark" (Editorial Dark) | "auto"
+                property string liquidGlassMode: "clear" // "clear" | "bezel" | "frosted" | "tinted"
                 property bool extraBackgroundTint: true
                 property int fakeScreenRounding: 2 // 0: None | 1: Always | 2: When not fullscreen
                 // Tacit's own type everywhere (the owner's, 2026-10-16); the defaults named fonts Tacit does not ship

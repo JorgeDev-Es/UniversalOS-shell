@@ -10,6 +10,7 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.common.panels.lock
 import Quickshell
+import UniversalOS.LiquidGlass 1.0
 
 /**
  * The lock screen on the desktop's language. The wallpaper blurred and dimmed; the notch pill
@@ -151,6 +152,7 @@ MouseArea {
         visible: false
         sourceItem: Appearance.liquidGlass.enabled ? lockBackdrop : null
         live: false
+        mipmap: true
         smooth: true
         hideSource: false
         onSourceItemChanged: if (sourceItem) scheduleUpdate()
@@ -247,8 +249,13 @@ MouseArea {
             LiquidGlassSurface {
                 anchors.fill: parent
                 visible: Appearance.liquidGlass.enabled
+                mode: Appearance.liquidGlass.mode
+                darkMode: Appearance.liquidGlass.isDark
+                surfaceColor: Appearance.liquidGlass.surfaceColor
                 optics: Appearance.liquidGlass.panelOptics
                 backdropEffect: lockBackdropSource
+                backdropItem: lockBackdrop
+                hoverWobble: true
                 radius: 26
                 color: Appearance.colors.colPanelFrost
             }
@@ -340,8 +347,15 @@ MouseArea {
             LiquidGlassSurface {
                 anchors.fill: parent
                 visible: Appearance.liquidGlass.enabled
+                mode: Appearance.liquidGlass.mode
+                darkMode: Appearance.liquidGlass.isDark
+                surfaceColor: Appearance.liquidGlass.surfaceColor
                 optics: Appearance.liquidGlass.pillOptics
                 backdropEffect: lockBackdropSource
+                backdropItem: lockBackdrop
+                hoverWobble: true
+                dropletEnabled: true
+                dropletSizeRatio: 0.32
                 radius: height / 2
                 color: Appearance.colors.colPanelFrost
             }

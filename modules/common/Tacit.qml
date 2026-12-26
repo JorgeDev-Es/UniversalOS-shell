@@ -21,17 +21,20 @@ Singleton {
     // kept at the shell's own value; the kit's is kitInkMeta, which Tacit.kit hands out as inkMeta:
     readonly property color inkMeta: ColorUtils.mix(Appearance.colors.colInkSecondary, Appearance.colors.colInkMeta, 0.4)
     // a name beside a name, ordinals, rail counts. Lc 75 on the ground under the pointer on a selected row
-    // (currentHoverGround), about 80 on the plain ground
-    readonly property color kitInkMeta: root.inkOn(75, root.currentHoverGround, Appearance.m3colors.m3onBackground)
+    // (currentHoverGround), about 80 on the plain ground; adapts to Editorial Light glass automatically.
+    readonly property color kitInkMeta: (Appearance.liquidGlass.enabled && !Appearance.liquidGlass.isDark)
+        ? root.inkMeta
+        : root.inkOn(75, root.currentHoverGround, Appearance.m3colors.m3onBackground)
     // unavailable
     readonly property color inkFaint: Appearance.colors.colInkFaint
     // the one line under a header, rail to page
     readonly property color hairline: Appearance.colors.colInkDivider
     // the current place, the primary action's ring, what is playing, a selection ring, the caret; never text
     readonly property color accent: Appearance.m3colors.m3primary
-    // text on an accent fill. Was onAccent, which QML takes for a signal handler (on + capital): its binding never ran
-    // and the text was black
-    readonly property color inkOnAccent: Appearance.m3colors.m3onPrimary
+    // text on an accent fill (white on Editorial Light blue accent; m3onPrimary in dark mode)
+    readonly property color inkOnAccent: (Appearance.liquidGlass.enabled && !Appearance.liquidGlass.isDark)
+        ? "#ffffff"
+        : Appearance.m3colors.m3onPrimary
     // kept at the shell's own value; the kit's is kitRisk, which Tacit.kit hands out as risk:
     readonly property color risk: Appearance.m3colors.m3error
     // a destructive action, always last, always with the warning symbol. Solved along the palette's error colour to Lc
