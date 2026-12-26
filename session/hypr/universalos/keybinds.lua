@@ -82,9 +82,6 @@ hl.bind("Escape", hl.dsp.global("quickshell:islandCollapse"),
 -- a click does, Esc or Super + Space again closes. Nothing binds this combination upstream.
 hl.bind("SUPER + Space", hl.dsp.exec_cmd("qs -p $TACIT_SHELL ipc call island toggle"), { description = "Shell: Open the notch" })
 
--- Super + Shift + Space -> Ask in the notch: a quick Claude chat (the screen, a window, a file)
-hl.bind("SUPER + SHIFT + Space", hl.dsp.global("quickshell:islandAsk"), { description = "Shell: Ask Claude in the notch" })
-
 -- Flow: hold to dictate anywhere, tap twice for hands-free (services/Dictation.qml, ~/.local/bin/flowd).
 -- The Copilot key sends Super+Shift+F23. Settings > Keyboard & touchpad > Dictation key puts it on another key:
 -- TACIT_FLOW_KEY, in a block of its own in custom/variables.lua (read before this file), here and in the flow submap.

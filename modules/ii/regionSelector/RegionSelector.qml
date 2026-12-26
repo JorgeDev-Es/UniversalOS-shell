@@ -106,13 +106,6 @@ Scope {
         GlobalStates.regionSelectorOpen = true
     }
 
-    // draw a box, and it lands in the Claude app on the session you have open
-    function claude() {
-        root.action = RegionSelection.SnipAction.Claude
-        root.selectionMode = RegionSelection.SelectionMode.RectCorners
-        GlobalStates.regionSelectorOpen = true
-    }
-
     // the notch asks what to record (or stops the one running); without the notch, the area picker
     function record() {
         IslandController.openRecord();
@@ -141,9 +134,6 @@ Scope {
         function recordWithSound() {
             root.recordWithSound()
         }
-        function claude() {
-            root.claude()
-        }
     }
 
     CompositorGlobalShortcut {
@@ -160,11 +150,6 @@ Scope {
         name: "regionOcr"
         description: "Recognizes text in the selected region"
         onPressed: root.ocr()
-    }
-    CompositorGlobalShortcut {
-        name: "regionClaude"
-        description: "Sends the selected region to the Claude app"
-        onPressed: root.claude()
     }
     CompositorGlobalShortcut {
         name: "regionRecord"

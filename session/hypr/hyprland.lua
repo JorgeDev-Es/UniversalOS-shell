@@ -96,9 +96,6 @@ safe_require("hyprland.keybinds")
 layer("execs")
 layer("general")
 layer("rules")
-if is_file_exists("/usr/share/tacit/hypr/tacit/browser.lua") then
-    safe_require("tacit.browser")  -- Thyris's sign-in page in the notch (the tacit-thyris package)
-end
 layer("keybinds")
 -- the keys the person chose in Settings > Keyboard & touchpad > Shortcuts, over Tacit's and their own files: a bad file
 -- or entry is skipped and says so in the log, the keys before it stay as they were

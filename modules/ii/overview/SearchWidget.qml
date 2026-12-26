@@ -307,12 +307,12 @@ Item {
         if (root.rowsFrozen)
             return;
         let sections = PaletteSearch.sections.filter(section => section.key !== "calculator");
-        // a sum answered in the field needs no shell, web or Praxis row under it
+        // a sum answered in the field needs no shell or web row under it
         if (root.answerEntry !== null)
-            sections = sections.filter(section => section.key !== "command" && section.key !== "web" && section.key !== "claude");
-        // a question goes to Praxis first; a sentence is not a shell command
+            sections = sections.filter(section => section.key !== "command" && section.key !== "web");
+        // a question is not a shell command
         if (root.questionLike)
-            sections = sections.filter(section => section.key === "claude").concat(sections.filter(section => section.key !== "claude" && section.key !== "command"));
+            sections = sections.filter(section => section.key !== "command");
         const out = [];
         for (const section of sections) {
             for (const entry of section.entries) {

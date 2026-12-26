@@ -97,11 +97,6 @@ Scope {
                 implicitHeight: 540 + IslandController.effectiveTopMargin
                 mask: Region {
                     item: islandContent
-                    // the sign-in's hole: the page window under it takes the pointer there
-                    Region {
-                        item: islandContent.holeItem
-                        intersection: Intersection.Subtract
-                    }
                 }
 
                 // Include in focus grab, like the bar

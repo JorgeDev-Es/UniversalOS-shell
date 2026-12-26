@@ -80,8 +80,6 @@ MouseArea {
             const dir = root.itemComment.slice(0, root.itemComment.lastIndexOf("/"));
             return dir === home ? "~" : dir.startsWith(home + "/") ? `~/${dir.slice(home.length + 1)}` : dir;
         }
-        if (type === PaletteSearch.sectionTitles.claude)
-            return Translation.tr("Ask Praxis");
         if (type === PaletteSearch.sectionTitles.web)
             return Translation.tr("search the web");
         if (type === PaletteSearch.sectionTitles.command)

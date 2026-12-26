@@ -62,12 +62,7 @@ Item {
     // Tacit's own programs carry Tacit's names and symbols; any other program shows its own icon
     readonly property var known: ({
             "org.quickshell": { "name": "Pinax", "symbol": "folder" },
-            "praxis": { "name": "Praxis", "symbol": "auto_awesome" },
-            "browser": { "name": "Thyris", "symbol": "public" },
-            "browser-cef": { "name": "Thyris", "symbol": "public" },
-            "thyris": { "name": "Thyris", "symbol": "public" },   // the package's entry id (installed systems)
             "viewer": { "name": "Viewer", "symbol": "photo" },
-            "graphis": { "name": "Graphis", "symbol": "code" },
             "settings": { "name": "Settings", "symbol": "tune" },
             "foot": { "name": "Terminal", "symbol": "terminal" }
         })

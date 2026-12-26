@@ -87,7 +87,6 @@ hl.window_rule({ match = { class = "thorium.*" }, opacity = pair(0.85, 0.77) })
 hl.window_rule({ match = { class = "[cC]hromium" }, opacity = pair(0.85, 0.77) })
 hl.window_rule({ match = { class = "zen" },       opacity = pair(0.85, 0.77) })
 hl.window_rule({ match = { class = "[hH]elium" }, opacity = pair(0.85, 0.77) })
-hl.window_rule({ match = { class = "browser" },   opacity = pair(0.85, 0.77) })  -- ~/dev/browser
 -- Helium's compact tab strip starts 4px in; the global 22px corner cuts the first tab.
 hl.window_rule({ match = { class = "[hH]elium" }, rounding = 16 })
 
@@ -99,18 +98,6 @@ hl.window_rule({ match = { class = "^(foot|footclient|kitty)$" }, opacity = pair
 -- Hyprland (the blur behind it is the same one the panels get). 0.84 keeps the list readable.
 hl.window_rule({ match = { class = "org.gnome.Nautilus" }, opacity = pair(0.84, 0.78) })
 
--- Praxis keeps its own opacity: the global inactive 0.82 turned its text grey-on-grey
-hl.window_rule({ match = { class = "^(praxis)$" }, opacity = "1.0 override 1.0 override" })
-
--- Activity floats in the middle, opening at 840 x 680; it then fits its height to the open page itself
--- (activity.qml fitTimer). Tiled beside two windows its list had no room.
-hl.window_rule({ match = { class = "^(activity)$" }, float = true })
-hl.window_rule({ match = { class = "^(activity)$" }, size = { "840", "680" } })
-hl.window_rule({ match = { class = "^(activity)$" }, center = true })
--- Apps (store.qml): floating, at the size its pages are laid out for (1528 x 928 fits a 1920 x 1080 screen with room)
-hl.window_rule({ match = { class = "^(store)$" }, float = true })
-hl.window_rule({ match = { class = "^(store)$" }, size = { "1528", "928" } })
-hl.window_rule({ match = { class = "^(store)$" }, center = true })
 -- The viewer floats in the middle at its own 1280 x 820 (viewer.qml): Files floats, and a floating window stays above
 -- every tiled one, so a picture opened from Files came up tiled behind it (Discord 2026-10-21). Focused, it is on top.
 hl.window_rule({ match = { class = "^(viewer)$" }, float = true })

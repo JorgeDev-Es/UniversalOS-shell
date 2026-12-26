@@ -58,8 +58,6 @@ Singleton {
             calculator: Translation.tr("Calculator"),
             windows: PaletteWindows.sectionTitle,
             apps: Translation.tr("Applications"),
-            projects: PaletteApps.projectsTitle,
-            sessions: PaletteApps.sessionsTitle,
             places: PaletteApps.placesTitle,
             files: Translation.tr("Files"),
             system: Translation.tr("System"),
@@ -71,7 +69,6 @@ Singleton {
             keybinds: Translation.tr("Keybinds"),
             actions: Translation.tr("Actions"),
             command: Translation.tr("Command"),
-            claude: Translation.tr("Claude"),
             web: Translation.tr("Web"),
             recent: Translation.tr("Recent")
         })
@@ -356,20 +353,7 @@ Singleton {
         return PaletteSystemActions.fuzzyQuery(root.query);
     }
 
-    // The desktop's own apps: the projects Graphis remembers, the sessions running now, the
-    // places Pinax keeps. Typed only - an untyped palette still leads with windows and apps.
-    readonly property list<var> projectEntries: {
-        if (!root.wants("projects"))
-            return [];
-        return PaletteApps.projectQuery(root.body, root.sectionLimit);
-    }
-
-    readonly property list<var> sessionEntries: {
-        if (!root.wants("sessions"))
-            return [];
-        return PaletteApps.sessionQuery(root.body, root.sectionLimit);
-    }
-
+    // The places Pinax keeps. Typed only - an untyped palette still leads with windows and apps.
     readonly property list<var> placeEntries: {
         if (!root.wants("places"))
             return [];
@@ -636,27 +620,6 @@ Singleton {
             })];
     }
 
-    // What you typed, asked in the notch (IslandAsk): shown where the web search is.
-    readonly property list<var> claudeEntries: {
-        if (!root.live)
-            return [];
-        if (root.query.length === 0 || root.activeSection.length > 0)
-            return [];
-        if (!Config.options.search.prefix.showDefaultActionsWithoutPrefix)
-            return [];
-        const terms = root.body;
-        if (terms.trim().length === 0)
-            return [];
-        return [resultComp.createObject(null, {
-                name: terms,
-                type: root.sectionTitles.claude,
-                verb: Translation.tr("Ask"),
-                iconName: "auto_awesome",
-                iconType: LauncherSearchResult.IconType.Material,
-                execute: () => IslandController.openAsk("palette", [], terms.trim())
-            })];
-    }
-
     /**
      * The untyped palette: the files opened last and the apps started last, newest first, each
      * with where it lives and how long ago (PaletteRecent). Files are the same rows a search
@@ -795,14 +758,6 @@ Singleton {
                 entries: root.activeSection === "" ? root.strongApps : root.appEntries
             },
             {
-                key: "projects",
-                entries: root.projectEntries
-            },
-            {
-                key: "sessions",
-                entries: root.sessionEntries
-            },
-            {
                 key: "places",
                 entries: root.placeEntries
             },
@@ -850,10 +805,6 @@ Singleton {
             {
                 key: "command",
                 entries: root.commandFirst ? [] : root.commandEntries
-            },
-            {
-                key: "claude",
-                entries: root.claudeEntries
             },
             {
                 key: "web",

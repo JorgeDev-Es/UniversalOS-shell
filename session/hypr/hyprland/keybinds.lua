@@ -73,10 +73,6 @@ hl.bind("SUPER + SHIFT + S",
     hl.dsp.exec_cmd(qsIsAlive .. " || pidof slurp || hyprshot --freeze --clipboard-only --mode region --silent"))
 hl.bind("SUPER + SHIFT + A", hl.dsp.global("quickshell:regionSearch"), { description = "Utilities: Google Lens (uploads the crop to a public site)" })
 hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd(qsIsAlive .. " || pidof slurp || " .. hyprScripts .. "/snip_to_search.sh"))
---# Ask Claude about a region. The shell registered "quickshell:regionClaude" with no key and no
---# IPC caller, so the feature was unreachable; SUPER+SHIFT+Space asks about the whole screen.
-hl.bind("SUPER + SHIFT + ALT + Space", hl.dsp.global("quickshell:regionClaude"),
-    { description = "Utilities: Ask Claude about a region" })
 --# OCR
 hl.bind("SUPER + SHIFT + X", hl.dsp.global("quickshell:regionOcr"),
     { description = "Utilities: Character recognition >> clipboard" })
@@ -111,11 +107,6 @@ hl.bind("CTRL + Print", hl.dsp.exec_cmd(
     grimhyprctl .. " \"$d/Screenshot_$(date '+%Y-%m-%d_%H.%M.%S').png\""
 ), { non_consuming = true, description = "Utilities: Screenshot >> clipboard & file" })
 hl.bind("CTRL + Print", hl.dsp.exec_cmd(grimhyprctl .. " - | wl-copy"), { non_consuming = true })
---# AI
--- (sweep D5) The selected text goes to Ask in the notch as an attachment; nothing is sent until
--- you press send. It asked ollama before, which is not installed.
-hl.bind("SUPER + SHIFT + ALT + mouse:273", hl.dsp.exec_cmd(hyprScripts .. "/ask-selection.sh"),
-    { description = "Utilities: Ask Claude about the selected text" })
 
 --##! Screen
 --# Zoom

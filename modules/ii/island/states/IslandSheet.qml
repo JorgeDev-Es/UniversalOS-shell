@@ -272,7 +272,7 @@ Item {
         }
         StyledText {
             anchors.verticalCenter: parent.verticalCenter
-            text: root.textDragOver ? "Drop to hand this to Praxis" : "Drop a file to park it · text to hand to Praxis"
+            text: "Drop a file to park it"
             font.family: Appearance.font.family.main
             font.pixelSize: 15
             color: IslandController.subtextColor

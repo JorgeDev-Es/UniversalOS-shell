@@ -19,8 +19,7 @@ Singleton {
         Search,
         CharRecognition,
         Record,
-        RecordWithSound,
-        Claude
+        RecordWithSound
     }
 
     property string imageSearchEngineBaseUrl: Config.options.search.imageSearch.imageSearchEngineBaseUrl
@@ -89,14 +88,6 @@ Singleton {
                 break;
             case ScreenshotAction.Action.RecordWithSound:
                 return ["bash", "-c", `${Directories.recordScriptPath} --region '${slurpRegion}' --sound`]
-                break;
-            case ScreenshotAction.Action.Claude:
-                // the crop goes to the notch's Ask (IslandAsk), attached to the question you are writing
-                // The crop stays on disk after the ask: ${cleanup} removes the full-screen source, not
-                // this file, and nothing else prunes the directory - it grew for the life of the
-                // install. A capture is handed over within seconds, so anything a day old is dead;
-                // the sweep is by directory, so it bounds the window shots written beside it too.
-                return ["bash", "-c", `d='${StringUtils.shellSingleQuoteEscape(Directories.agentHostRegion)}' && mkdir -p "$d" && find "$d" -maxdepth 1 -type f -mtime +1 -delete; f="$d/region-$(date '+%Y-%m-%d_%H.%M.%S')-$$.png" && ${cropToStdout} > "$f" && ${cleanup} && qs -p '${StringUtils.shellSingleQuoteEscape(Quickshell.shellPath(""))}' ipc call island askWith "$f"`]
                 break;
             default:
                 console.warn("[Region Selector] Unknown snip action, skipping snip.");

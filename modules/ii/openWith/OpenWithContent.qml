@@ -38,7 +38,7 @@ Item {
     }
 
     readonly property var glyphs: ({
-        "tacit-viewer": "description", "browser": "language", "code": "code", "claude-app": "terminal",
+        "tacit-viewer": "description",
         "quiet-files": "folder", "foot": "terminal"
     })
 

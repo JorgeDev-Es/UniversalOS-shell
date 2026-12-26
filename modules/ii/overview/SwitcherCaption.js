@@ -5,16 +5,11 @@
 // that name, and a title that already says the name is not followed by it again.
 const tacitNames = {
     "org.quickshell": "Pinax",
-    "praxis": "Praxis",
-    "browser": "Thyris",
-    "browser-cef": "Thyris",
-    "thyris": "Thyris",
     "viewer": "Viewer",
-    "graphis": "Graphis",
     "settings": "Settings",
     "foot": "Terminal"
 };
-const genericTitles = ["files", "browser"];
+const genericTitles = ["files"];
 
 // title/cls: the window's; entryName: its desktop entry's Name ("" when none was found)
 function caption(title, cls, entryName) {

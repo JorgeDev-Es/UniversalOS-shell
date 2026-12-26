@@ -9,9 +9,9 @@ terminal = "$TACIT_HYPR/hyprland/scripts/launch_first_available.sh 'foot' 'alacr
 fileManager = "files-open"   -- the desktop's own Files (modules/ii/files)
 -- (sweep D3) the browser links open in (xdg-settings, set in Settings > Apps), not end-4's list
 browser = "gtk-launch \"$(xdg-settings get default-web-browser)\""
-codeEditor = "code-open"   -- Graphis, this desktop's editor
+codeEditor = "$TACIT_HYPR/hyprland/scripts/launch_first_available.sh 'code' 'codium' 'zed' 'foot nvim'"
 officeSoftware = "$TACIT_HYPR/hyprland/scripts/launch_first_available.sh 'wps' 'onlyoffice-desktopeditors' 'libreoffice'"
-textEditor = "code-open"   -- Graphis; this desktop has one editor, not two
+textEditor = "$TACIT_HYPR/hyprland/scripts/launch_first_available.sh 'code' 'codium' 'zed' 'foot nvim'"
 volumeMixer = "$TACIT_HYPR/hyprland/scripts/launch_first_available.sh 'pavucontrol-qt' 'pavucontrol'"
 settingsApp = "qs -p $TACIT_SHELL ipc call settings open"   -- the shell's own settings panel
 -- btop in foot: neither system monitor in end-4's list is installed

@@ -148,10 +148,6 @@ Singleton {
             return 4000;
         case "copied":
             return 1200;
-        case "claudeAsk":   // it waits for its answer (0: no hold timer); answered anywhere, Claude.qml takes it down
-            return 0;
-        case "signedIn":    // the sign-in's breath out
-            return 2600;
         case "flow":        // Flow listening or writing: it stays until flowd says it is done
             return 120000;
         case "flowNote":    // what Flow could not do: a line to read, not a flash
@@ -196,31 +192,17 @@ Singleton {
             return;
         if (!root.warmedUp && name !== "greeting")
             return;
-        // the sign-in holds the sheet: a notification and an agent's ask wait until it folds (signinHeldBack)
-        if (root.signinHeldBack(name)) {
-            root.enqueue(name, data, priority);
-            return;
-        }
         if (root.transientShowing && root.transientState === name) {
             // Three notifications arriving together are three things to read: each one waits
             // its turn instead of overwriting the text of the one on screen. Every other
             // state is a value that has moved on, so re-firing it just refreshes the pill.
-            // Likewise two agents asking: the second ask waits behind the first (the same request re-fires).
-            if (name === "notification" || (name === "claudeAsk" && data?.request !== root.payload?.request)) {
+            if (name === "notification") {
                 root.enqueue(name, data, priority);
                 return;
             }
             root.payload = data ?? ({});
             if (root.holdFor(name) > 0)
                 holdTimer.restart();
-            return;
-        }
-        // an agent's ask waits for its answer; a volume or brightness key, or a state of higher priority (Flow), still
-        // shows over it, and the ask comes back first when that has gone
-        if (root.transientShowing && root.transientState === "claudeAsk" && (name === "volume" || name === "brightness" || priority >= root.transientPriority)) {
-            root.queue = [{ "name": "claudeAsk", "data": root.payload, "priority": root.transientPriority }]
-                .concat(root.queue.filter(q => q.name !== "claudeAsk" || q.data?.request !== root.payload?.request));
-            root.activate(name, data, priority);
             return;
         }
         if (root.transientShowing && priority < root.transientPriority) {
@@ -234,7 +216,7 @@ Singleton {
 
     function enqueue(name, data, priority) {
         const depth = Config.options.island.notificationQueueDepth;
-        let queued = root.queue.slice().filter(q => q.name !== name || name === "notification" || (name === "claudeAsk" && q.data?.request !== data?.request));
+        let queued = root.queue.slice().filter(q => q.name !== name || name === "notification");
         queued.push({
             "name": name,
             "data": data ?? ({}),
@@ -268,13 +250,12 @@ Singleton {
         // late; an ask, a notification and an update's lines wait their turn (said once: "Updated to Tacit 1.0.1" waited
         // behind the greeting at a start and was dropped unseen, VM 2026-10-20)
         const now = Date.now();
-        const waits = q => q.name === "claudeAsk" || q.name === "notification" || q.name === "update" || q.name === "updated";
+        const waits = q => q.name === "notification" || q.name === "update" || q.name === "updated";
         if (root.queue.some(q => !waits(q) && q.at > 0 && now - q.at > 10000))
             root.queue = root.queue.filter(q => waits(q) || !(q.at > 0) || now - q.at <= 10000);
-        const at = root.queue.findIndex(q => !root.signinHeldBack(q.name));
-        if (at >= 0) {
+        if (root.queue.length > 0) {
             let queued = root.queue.slice();
-            const next = queued.splice(at, 1)[0];
+            const next = queued.shift();
             root.queue = queued;
             root.activate(next.name, next.data, next.priority);
         }
@@ -308,11 +289,8 @@ Singleton {
     }
 
     onSuppressedChanged: {
-        if (!root.suppressed) {
-            if (root.signinPhase === "waiting" && root.signinAside === "lock")
-                signinUnlocked.restart();
+        if (!root.suppressed)
             return;
-        }
         root.queue = [];
         root.textDragOver = false;
         // The island window is destroyed while suppressed (locked), so IslandContent's
@@ -320,13 +298,7 @@ Singleton {
         // layer asks the compositor for Exclusive keyboard focus on the next map while
         // showing the resting pill, and the whole session loses the keyboard.
         root.keyboard = false;
-        root.addressOut = false;
         root.dismiss();
-        // the island's window goes with the lock: the page goes now, the sign-in waits and comes back after it
-        if (root.signinPhase === "open") {
-            root.signinSend({ "op": "unmap" });
-            root.signinWait("lock");
-        }
     }
 
     // ------------------------------------------------------------------ geometry per state
@@ -370,9 +342,6 @@ Singleton {
                 return root.mediaVisible ? 68 : 52;
             if (root.mediaVisible)
                 return 32;
-            // a working session at rest: its name left, what it is doing right
-            if (AgentSessions.active !== null)
-                return 128;
             return 0;
         case "open":
             return 140;
@@ -395,7 +364,6 @@ Singleton {
         case "pr":
         case "wallpaper":
             return 172;
-        case "claudeAsk":
         case "update":      // Tonight and Restart
         case "updated":
             return 204;
@@ -406,13 +374,6 @@ Singleton {
         case "download":
         case "memory":
             return 150;
-        case "signin":
-        case "signinPeek":
-            // the sign-in's sheet is as wide as its page; its header breathes in at that width first
-            return (root.signinSheetWidth - root.centreWidth) / 2;
-        case "signinWait":
-        case "signedIn":
-            return 160;
         }
         // battery, charger, timerDone, network, activityDone, activityFail ("Plugged in, not charging" whole)
         return 140;
@@ -458,9 +419,8 @@ Singleton {
     // ------------------------------------------------------------------ colour
     // "neutral" is the resting body; transients may still name a tone (success, error, notify).
     readonly property string tone: root.transientShowing ? (root.payload?.tone ?? "neutral") : "neutral"
-    // Hard rule: no heavy colours. The body is ALWAYS the frost (translucent surfaceContainer over the compositor blur,
-    // custom/rules.lua:17; the darker 88 % glass was tried 2026-10-15 and the frost kept, "felt more Praxis"), and since
-    // 2026-10-15 no tone colours words: the point in the main ink, the rest in meta.
+    // Hard rule: no heavy colours. The body is ALWAYS the frost (translucent surfaceContainer over the compositor blur),
+    // and since 2026-10-15 no tone colours words: the point in the main ink, the rest in meta.
     readonly property color bodyColor: Appearance.colors.colPanelFrost
     readonly property color contentColor: Tacit.inkMain
     readonly property color subtextColor: Tacit.inkMeta
@@ -577,15 +537,9 @@ Singleton {
             return "battery_alert";
         if (root.micLive)
             return "mic";
-        // An agent session is waiting on you (permission or a question).
-        if (AgentSessions.waiting || Claude.waiting)
-            return "back_hand";
         // A pull request waits on your review.
         if (root.prReviews.length > 0)
             return "rate_review";
-        // A session just finished: a tick for a few seconds.
-        if (AgentSessions.justDone)
-            return "check";
         if (Notifications.silent)
             return "notifications_off";
         if (Battery.available && Battery.isCharging)
@@ -595,12 +549,9 @@ Singleton {
         // Disk nearly full: red, like the charger fault - it costs you something.
         if (root.diskPct >= 95)
             return "hard_drive";
-        // Memory full: red too, until it clears; Activity says what holds it.
+        // Memory full: red too, until it clears.
         if (root.memoryFull)
             return "memory";
-        // Session pulse: an agent is working. Read "busy" from across the room.
-        if (AgentSessions.sessions.some(s => s.state === "working"))
-            return "progress_activity";
         // A running timer is not a glyph: the idle right wing carries its time left.
         // Things switched on and easy to forget: caffeine, a headset as output.
         if (Vpn.connected)
@@ -893,9 +844,7 @@ Singleton {
         const table = {
             "firefox": ["zen", "firefox", "librewolf", "floorp"],
             "chromium": ["chromium", "google-chrome", "brave-browser", "thorium-browser"],
-            "chrome": ["google-chrome", "chromium"],
-            "thyris": ["browser-cef", "browser"],   // Thyris's window is the engine's (Discord 2026-10-23)
-            "opsis": ["browser-cef", "browser"]
+            "chrome": ["google-chrome", "chromium"]
         };
         const candidates = table[key] ?? [key];
         const win = (HyprlandData.windowList ?? []).find(w => candidates.includes((w.class ?? "").toLowerCase()));
@@ -1583,10 +1532,10 @@ Singleton {
         }
         root.memoryFull = full;
     }
-    // who holds the most, named the way Activity names it
+    // who holds the most memory
     Process {
         id: memTop
-        command: ["python3", "-I", Quickshell.shellPath("scripts/activity/sample.py"), "--top"]
+        command: ["sh", "-c", "ps -eo comm --sort=-rss --no-headers | head -1"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const who = text.trim();
@@ -1627,11 +1576,6 @@ Singleton {
         if (which === "close" && n.pid)
             Quickshell.execDetached(["sh", "-c", 'sleep 3; kill -0 "$1" 2>/dev/null && kill -KILL "$1"', "sh", String(n.pid)]);
         root.clearNotAnswering();
-    }
-    function notAnsweringDetails() {
-        const n = root.notAnswering;
-        if (n)
-            Quickshell.execDetached(["activity-open", `stuck:${n.pid}:${root.notAnsweringFor}`]);
     }
     function clearNotAnswering() {
         root.notAnswering = null;
@@ -1680,9 +1624,6 @@ Singleton {
     function refreshDirty() {
         const home = FileUtils.trimFileProtocol(Directories.home);
         const repos = Config.options.island.unsavedRepos.map(r => (r + "").replace(/^~/, home));
-        for (const s of AgentSessions.sessions)
-            if ((s.cwd + "").length > 0 && !repos.includes(s.cwd))
-                repos.push(s.cwd);
         dirtyProc.command = [Directories.tacitBin + "/notch-dirty"].concat(repos);
         dirtyProc.running = false;
         dirtyProc.running = true;
@@ -1699,14 +1640,7 @@ Singleton {
         }
     }
 
-    // ------------------------------------------------------------------ agent sessions
-    // Claude Code sessions report through ~/.local/bin/notch-session (hooks in
-    // ~/.claude/settings.json): which terminal window, and idle / working / waiting / done.
-    // The sheet lists them; one that waits on you is the ambient glyph at rest, and a peek
-    // when its window is not the one in front of you (there the terminal already says so).
-    // The rows under the sheet are FROZEN at open (IslandContent.openSheet -> snapshotRows):
-    // items arriving or expiring while you look must not reflow under the pointer. Six rows at
-    // most; sessions first (they are "now"), recents fill the rest; two with a player showing.
+    // ------------------------------------------------------------------ sheet rows (recents)
     // Singletons are lazy: touch Recents here so it watches the clipboard from shell start,
     // not from the first time the sheet opens.
     readonly property int recentCount: Recents.fresh.length
@@ -1725,17 +1659,10 @@ Singleton {
         }
     }
     readonly property int journalCount: Journal.events.length  // same: load the day record at start
-    readonly property int sessionCount: AgentSessions.sessions.length  // and the sessions
     readonly property int threadCount: Threads.open.length              // and crew's threads
-    property var openSessions: []
     property var openRecents: []
-    // sessions' delegated agents add a 26px sub-row each
-    // sub-rows: three per session at most, plus a 20px "and N more" line when there are more
-    readonly property int openAgentRows: root.openSessions.reduce((n, s) => n + Math.min(3, (s.agents ?? []).length), 0)
-    readonly property int openAgentMore: root.openSessions.reduce((n, s) => n + ((s.agents ?? []).length > 3 ? 20 : 0), 0)
-    property int sessionsHidden: 0
-    readonly property int openRowsHeight: (root.openSessions.length + root.openRecents.length) > 0
-        ? (root.openSessions.length + root.openRecents.length) * 34 + root.openAgentRows * 26 + root.openAgentMore + (root.sessionsHidden > 0 ? 20 : 0) + 8 + (root.openSessions.length > 0 && root.openRecents.length > 0 ? 9 : 0) : 0
+    readonly property int openRowsHeight: root.openRecents.length > 0
+        ? root.openRecents.length * 34 + 8 : 0
     // What openRowsHeight is allowed to reach. These sheets keep to 440 of the notch window
     // (Island.qml), so rows past this are simply not drawn and cannot be scrolled to: 406 is
     // that height less the 34px header, and the sheet's body sits above the
@@ -1748,31 +1675,11 @@ Singleton {
     // `shelf`: the sheet is opening on the shelf, whose tiles take the body's 150.
     function snapshotRows(seen, shelf) {
         const cap = root.mediaPresent ? 3 : 6;
-        const all = AgentSessions.rows;
         const room = root.rowsRoom(shelf);
-        const costOf = s => {
-            const n = (s.agents ?? []).length;
-            return 34 + Math.min(3, n) * 26 + (n > 3 ? 20 : 0);
-        };
-        // A session with delegated agents is up to 112px tall, so six of them do not fit:
-        // take rows while there is room and count the rest as hidden, keeping a line for the
-        // "and N more sessions" note when there is one.
-        let sessions = [];
         let used = 8;   // the row list's own bottom padding
-        for (const s of all.slice(0, cap)) {
-            const rest = all.length - sessions.length - 1;
-            if (used + costOf(s) + (rest > 0 ? 20 : 0) > room)
-                break;
-            used += costOf(s);
-            sessions.push(s);
-        }
-        root.sessionsHidden = Math.max(0, all.length - sessions.length);
-        if (root.sessionsHidden > 0)
-            used += 20;
-        root.openSessions = sessions;
         let recents = [];
-        for (const r of Recents.ranked().slice(0, Math.max(0, cap - sessions.length))) {
-            const cost = 34 + (sessions.length > 0 && recents.length === 0 ? 9 : 0);   // the hairline between the two
+        for (const r of Recents.ranked().slice(0, cap)) {
+            const cost = 34;
             if (used + cost > room)
                 break;
             used += cost;
@@ -1783,12 +1690,7 @@ Singleton {
             Recents.markSeen();
     }
 
-    // The restart brief: what the sessions are doing, and what sits uncommitted - one line
-    // after the greeting, so a shell restart never loses your place.
-    // Two wings: sessions on the left, uncommitted repos on the right. Empty when there is
-    // nothing to say.
-    // Two wings only when both sides have something; one side alone is a plain peek (text
-    // left, its glyph right), so the notch never opens an empty wing.
+    // The restart brief: uncommitted repos, if any.
     function requestBrief(parts, priority) {
         if (parts.left.length > 0 && parts.right.length > 0) {
             root.request("brief", parts, priority);
@@ -1800,20 +1702,12 @@ Singleton {
     }
 
     function briefParts() {
-        const parts = [];
-        const working = AgentSessions.sessions.filter(s => s.state === "working").length;
-        const waiting = AgentSessions.sessions.filter(s => s.state === "waiting").length;
-        if (working > 0)
-            parts.push(`${working} working`);
-        if (waiting > 0)
-            parts.push(`${waiting} waiting`);
-        const left = parts.join(" · ");
         const right = root.unsavedRepos.length > 0
             ? `${root.unsavedRepos.map(r => r.path.split("/").pop()).join(", ")} uncommitted` : "";
-        return { "left": left, "right": right };
+        return { "left": "", "right": right };
     }
 
-    // Day record: faults and the lock, from here; sessions from the hooks; files above.
+    // Day record: faults and the lock, from here; files above.
     onChargerFaultChanged: {
         if (root.chargerFault && IslandController.warmedUp)
             Journal.log("fault.charger", {});
@@ -1824,30 +1718,7 @@ Singleton {
     signal closeRequested()
     signal foldRequested()      // like the pointer leaving: only a sheet a hover opened closes
 
-    // ------------------------------------------------------------------ ask (quick chat)
-    // Super+Shift+Space, `island ask`, the palette's Claude row, a capture: the sheet opens as
-    // the notch's Claude chat (states/IslandAsk.qml). The conversation, its context and the
-    // draft live in services/Claude.qml; this only opens the sheet. `fresh`: something new came
-    // with it (a file, a question), so the shortcut's second press does not put it away.
-    signal askRequested(bool fresh)
-    readonly property bool claudeUp: Claude.connected   // Claude is a lazy singleton: made at startup
-    readonly property bool flowUp: Dictation.connected       // so is Flow (dictation): its key needs it running 
-    // `keys` false: open without taking the keyboard (the browser's address handing over in "look")
-    function openAsk(origin, chips, text, keys) {
-        // Never arm the keyboard for a window that will not exist to release it.
-        if (!root.enabled || root.suppressed)
-            return;
-        const fresh = (chips?.length ?? 0) > 0 || (text ?? "").length > 0;
-        Claude.invoke(origin, chips ?? [], text ?? "");
-        root.keyboardScreen = Hyprland.focusedMonitor?.name ?? "";
-        root.keyboard = keys ?? true;
-        root.askRequested(fresh);
-    }
-    CompositorGlobalShortcut {
-        name: "islandAsk"
-        description: "Ask Claude in the notch"
-        onPressed: root.openAsk("shortcut", [], "")
-    }
+    readonly property bool flowUp: Dictation.connected       // Flow (dictation): its key needs it running
     // True only while the sheet was opened from a key: the island takes keyboard focus for
     // arrows and Enter, and gives it back the moment it closes. Hover-opens never take it.
     property bool keyboard: false
@@ -1856,389 +1727,6 @@ Singleton {
     // exclusive focus - otherwise the typing can land on a resting pill on the other monitor.
     // Empty (no focused monitor reported) means every screen, which is the single-screen case.
     property string keyboardScreen: ""
-
-    // ------------------------------------------------------------------ address (the browser's Ctrl+L)
-    // `island address <socket> <monitor> <mode>`: the sheet opens as the browser's address
-    // (states/IslandAddress.qml), which connects to that socket and draws what the browser answers
-    // (~/book4-edge/ctrll-notch-plan.md). Held like Ask, with the keyboard. "off" when no notch can
-    // show it, so the browser opens its own card at once. The mode is "edit" (Ctrl+L) or "new"
-    // (Ctrl+T); "look" and "look-new" open them without the keyboard, for tests while someone is
-    // typing elsewhere.
-    property string addressSocket: ""
-    property string addressMode: "edit"
-    property int addressSerial: 0
-    property string addressTask: ""     // the notch row while it is open: the task left, "N pages" right
-    property int addressPages: 0
-    // the sheet is out, opaque: from the call until it has folded back into the notch
-    property bool addressOut: false
-    signal addressRequested()
-    // test hooks (`island addressType`, `island addressKey`): typing without a keyboard
-    signal addressTyped(string text)
-    signal addressKeyed(string key)
-    function openAddress(socket, monitor, mode) {
-        if (!root.enabled || root.suppressed || socket.length === 0)
-            return "off";
-        const list = Config.options.island.screenList;
-        if (monitor.length > 0 && !Quickshell.screens.some(s => s.name === monitor && (!list || list.length === 0 || list.includes(s.name))))
-            return "off";
-        root.addressSocket = socket;
-        root.addressMode = mode.endsWith("new") ? "new" : "edit";
-        root.addressTask = "";
-        root.addressPages = 0;
-        root.addressOut = true;
-        root.keyboardScreen = monitor.length > 0 ? monitor : (Hyprland.focusedMonitor?.name ?? "");
-        root.keyboard = !mode.startsWith("look");
-        root.addressSerial++;
-        root.addressRequested();
-        return "open";
-    }
-
-    // ------------------------------------------------------------------ sign-in (the browser's popup in the notch)
-    // `island signin <socket> <monitor> <mode>` (~/book4-edge/signin-notch-plan.md): the browser's sign-in popup opens
-    // inside the notch. A held state, not a transient: it stays until the popup closes. The connection lives here, not
-    // in the sheet, so the lock (which takes the island's window away) keeps it. One JSON object a line, as the address
-    // (the browser's qml/NotchSignin.qml lists them): hello brings the popup's host, whether it is secure, the opener's
-    // host and favicon and the size it asked for; page, ask, code, aside and count follow as they change; done when it
-    // has closed (signed: by itself). This side says map (the sheet has settled: show the page at this size), unmap
-    // (the page goes first), back and close (the way back, the flick), answer and fill. IslandContent draws the sheet
-    // and leaves a hole where the page window (class browser-signin, ~/dev/browser/hypr/browser.lua) shows through.
-    // Answers "open", or "off" when no notch here can show it (the browser then gives it a window of its own): the
-    // notch off or locked, no such screen, a full-screen window on it, another sign-in already in the notch.
-    property string signinSocket: ""
-    property string signinScreen: ""
-    property var signinSock: null
-    // "": none; "calling": connected, no hello yet; "open": the sheet holds it; "waiting": folded to its wing
-    property string signinPhase: ""
-    // why it waits: "busy" (Ask, the shelf or the address had the sheet when it came), "ask" (one of those took the
-    // sheet from it), "focus" (another window took the keys), "lock", "opener" (its opener is off screen in the
-    // browser), "agent" (you opened the agent's ask that waited behind it)
-    property string signinAside: ""
-    property var signin: ({})          // host, secure, opener, icon, width, height, count
-    property var signinAsk: null       // the shown ask in Asks.view's words, with id and kind; null when none
-    property int signinAskCount: 0
-    property bool signinCode: false    // the page's one-time code field has the keys
-    property string signinAddress: ""  // the page window while mapped (Hyprland's address)
-    // a sign-in from another app (mode "app": gcloud's in foot): that app's window, the one with the keys when the call
-    // came, which gets them back when it ends; by its exact address, never closed
-    property string signinAppAddress: ""
-    property bool signinFocused: false // the page window has had the keys since it mapped
-    property bool signinEnding: false  // done heard: the fold to rest is running
-    readonly property bool signinHolding: root.signinPhase === "open"
-    signal signinOpen()                // the sheet opens as the sign-in (IslandContent)
-    signal signinDone(bool signed)     // the popup closed while its sheet is out: fold, the page first
-    signal signinAsideRequested(string reason)   // fold to the waiting wing, the page first
-    signal signinMapped()              // the page window is up under the hole
-    signal signinUnmapped()            // the browser hid it
-
-    // The sheet: the page as asked (540 x 440 when nothing was), at least 400 wide and at most 760, and as tall as the
-    // island's window lets it be (Island.qml: 540) under the 34 px header and 2 px gap, over the asks and the grabber.
-    readonly property real signinPageWidth: Math.round(Math.max(400, Math.min(760, (root.signin.width ?? 0) > 0 ? root.signin.width : 540)))
-    readonly property real signinBand: root.signinBandFor(root.signinAsk, root.signinCodeShown)
-    readonly property real signinRoom: 540 - 36 - root.signinBand - 18
-    readonly property real signinPageHeight: Math.round(Math.max(200, Math.min(root.signinRoom, (root.signin.height ?? 0) > 0 ? root.signin.height : 440)))
-    readonly property real signinSheetWidth: root.signinPageWidth + 20
-    readonly property real signinSheetHeight: 36 + root.signinPageHeight + root.signinBand + 18
-    // the asks under the page (states/IslandSignin.qml lays them out to these numbers): 8 px over a 40 px row for the
-    // first line and its buttons, 18 per further line or note, 36 per field, 30 per option; the code row is 40
-    function signinBandFor(ask, code) {
-        let h = 0;
-        if (ask) {
-            const extra = Math.max(0, (ask.lines ?? []).length - 1) + (ask.notes ?? []).length;
-            const fields = (ask.fields ?? []).length, options = (ask.options ?? []).length;
-            h += 8 + 40 + 18 * extra + 36 * fields + 30 * options + (fields + options > 0 ? 6 : 0);
-        }
-        if (code)
-            h += (ask ? 0 : 8) + 40;
-        return h;
-    }
-    // the page's top left on the screen: the sheet is centred on its monitor, under the header
-    function signinPagePos() {
-        const s = Quickshell.screens.find(x => x.name === root.signinScreen) ?? Quickshell.screens[0];
-        return s ? Qt.point(Math.round(s.x + (s.width - root.signinPageWidth) / 2), s.y + Config.options.island.topMargin + 36) : Qt.point(0, 0);
-    }
-
-    // What arrives while the sign-in holds the sheet: a notification, and an agent asking ("Claude needs you", "1
-    // waiting" in the right wing), wait until it folds. Volume and the rest show in the right wing for their hold.
-    function signinHeldBack(name) {
-        return root.signinHolding && (name === "notification" || name === "claudeAsk");
-    }
-    readonly property int signinAgents: root.signinHolding ? root.queue.filter(q => q.name === "claudeAsk").length : 0
-    onSigninHoldingChanged: {
-        if (!root.signinHolding && !root.transientShowing && root.queue.length > 0)
-            root.dismiss();
-    }
-
-    function openSignin(socket, monitor, mode) {
-        if (!root.enabled || root.suppressed || socket.length === 0 || root.signinPhase !== "")
-            return "off";
-        const list = Config.options.island.screenList;
-        const screen = monitor.length > 0 ? monitor : (Hyprland.focusedMonitor?.name ?? "");
-        if (screen.length > 0 && !Quickshell.screens.some(s => s.name === screen && (!list || list.length === 0 || list.includes(s.name))))
-            return "off";
-        // the notch lies under a full-screen window there
-        const m = HyprlandData.monitors.find(x => x.name === screen);
-        if (m && (HyprlandData.workspaceHasTrueFullscreen(m.activeWorkspace?.id)))
-            return "off";
-        root.signinSocket = socket;
-        root.signinScreen = screen;
-        const active = ToplevelManager.activeToplevel?.HyprlandToplevel?.address ?? "";
-        root.signinAppAddress = mode === "app" && active !== "" ? `0x${active}` : "";
-        root.signinPhase = "calling";
-        root.signinAside = "";
-        root.signin = {};
-        root.signinAsk = null;
-        root.signinAskCount = 0;
-        root.signinCode = false;
-        root.signinAddress = "";
-        root.signinFocused = false;
-        root.signinEnding = false;
-        const old = root.signinSock;
-        root.signinSock = null;
-        if (old)
-            old.destroy();
-        root.signinSock = signinSockComponent.createObject(root, { "path": socket, "connected": true });
-        signinHello.restart();
-        return "open";
-    }
-    Component {
-        id: signinSockComponent
-        Socket {
-            id: sock
-            parser: SplitParser { onRead: line => { if (sock === root.signinSock) root.signinReceive(line); } }
-            onConnectedChanged: {
-                if (sock.connected) {
-                    sock.write(JSON.stringify({ "op": "hello" }) + "\n");
-                    sock.flush();
-                } else if (sock === root.signinSock) {
-                    root.signinGone();
-                }
-            }
-            onError: if (!sock.connected && sock === root.signinSock) root.signinGone()
-        }
-    }
-    // no hello: nothing there (the browser gone); it has its own window by now
-    Timer {
-        id: signinHello
-        interval: 2000
-        onTriggered: if (root.signinPhase === "calling") root.signinEnd(false)
-    }
-    function signinSend(o) {
-        const sock = root.signinSock;
-        if (sock && sock.connected) {
-            sock.write(JSON.stringify(o) + "\n");
-            sock.flush();
-        }
-    }
-    function signinReceive(line) {
-        let m;
-        try { m = JSON.parse(line); } catch (e) { return; }
-        if (m.op === "hello") {
-            if (root.signinPhase !== "calling")
-                return;
-            signinHello.stop();
-            root.signin = m;
-            root.signinPhase = "waiting";
-            root.signinAside = "";
-            root.signinOpen();
-            // no notch here took it (another screen's, or none): it waits as a wing
-            if (root.signinPhase === "waiting" && root.signinAside === "")
-                root.signinAside = "busy";
-        } else if (m.op === "page") {
-            root.signin = Object.assign({}, root.signin, m);
-        } else if (m.op === "count") {
-            root.signin = Object.assign({}, root.signin, { "count": m.count });
-        } else if (m.op === "ask") {
-            root.signinAsk = m.ask ?? null;
-            root.signinAskCount = m.count ?? 0;
-        } else if (m.op === "code") {
-            root.signinCode = m.on === true;
-        } else if (m.op === "aside") {
-            if (m.on && root.signinPhase === "open")
-                root.signinAsideRequested("opener");
-            else if (m.on && root.signinPhase === "waiting" && root.signinAside === "")
-                root.signinAside = "opener";
-            else if (!m.on && root.signinPhase === "waiting" && root.signinAside === "opener")
-                root.signinResume();
-        } else if (m.op === "unmapped") {
-            root.signinUnmapped();
-        } else if (m.op === "done") {
-            root.signinFinish(m.signed === true);
-        }
-    }
-    // the popup has closed: its sheet folds (the page first), or with none out it simply ends
-    function signinFinish(signed) {
-        if (root.signinEnding || root.signinPhase === "")
-            return;
-        root.signinEnding = true;
-        if (root.signinPhase === "open") {
-            signinFoldLimit.signed = signed;
-            signinFoldLimit.restart();
-            root.signinDone(signed);
-        } else {
-            root.signinEnd(signed);
-        }
-    }
-    // the browser went away (it quit, or the popup closed without a word): as a close
-    function signinGone() {
-        if (root.signinPhase === "calling")
-            root.signinEnd(false);
-        else if (root.signinPhase !== "")
-            root.signinFinish(false);
-    }
-    // a fold that never reports back (its screen's notch gone mid-fold) still ends
-    Timer {
-        id: signinFoldLimit
-        property bool signed: false
-        interval: 1500
-        onTriggered: if (root.signinEnding) root.signinEnd(signinFoldLimit.signed)
-    }
-    // Over: the connection goes and, signed in, the notch breathes out once in the success tone.
-    function signinEnd(signed) {
-        signinFoldLimit.stop();
-        signinHello.stop();
-        const opener = root.signin.opener ?? "";
-        const icon = root.signin.icon ?? "";
-        const app = root.signin.app === true;
-        // an app's sign-in: the keys go back to that app's window, if it is still there
-        if (root.signinAppAddress !== "" && root.signinPhase !== "calling" && (HyprlandData.windowByAddress[root.signinAppAddress] ?? null) !== null)
-            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${root.signinAppAddress}" })`);
-        root.signinAppAddress = "";
-        root.signinPhase = "";
-        root.signinAside = "";
-        root.signinEnding = false;
-        root.signinAsk = null;
-        root.signinAskCount = 0;
-        root.signinCode = false;
-        root.signinAddress = "";
-        root.signinFocused = false;
-        const sock = root.signinSock;
-        root.signinSock = null;
-        if (sock)
-            sock.destroy();
-        if (signed)
-            root.request("signedIn", { "text": "Signed in", "opener": opener, "icon": icon, "app": app, "tone": "success", "spring": true }, 70);
-    }
-    function signinHold() {
-        root.signinPhase = "open";
-        root.signinAside = "";
-    }
-    function signinWait(reason) {
-        if (root.signinPhase === "")
-            return;
-        root.signinPhase = "waiting";
-        root.signinAside = reason;
-        root.signinAddress = "";
-        root.signinFocused = false;
-    }
-    // back from the waiting wing: a click on it, the lock or Ask gone, the opener on screen again
-    function signinResume() {
-        if (root.signinPhase === "waiting" && !root.suppressed)
-            root.signinOpen();
-    }
-    // the way back, and the flick: the popup closes (its page may still ask "Leave?"); done folds the sheet
-    function signinBack() {
-        root.signinSend({ "op": "back" });
-    }
-    function signinClose() {
-        root.signinSend({ "op": "close" });
-    }
-    function signinAnswer(id, choice, data) {
-        root.signinSend({ "op": "answer", "id": id, "choice": choice, "data": data ?? {} });
-    }
-    Timer {
-        id: signinUnlocked
-        interval: 700
-        onTriggered: if (root.signinPhase === "waiting" && root.signinAside === "lock") root.signinResume()
-    }
-
-    // The page window: Hyprland names it on map (openwindow, class browser-signin); it goes where the hole is (the
-    // rule places it there on its own monitor; this covers another one), then the hole opens. Another window taking
-    // the keys from it folds the sheet to its wing - but not one that took them by being pointed at: focus follows the
-    // mouse here (input:follow_mouse 1), and the pointer drifting off the page must not fold the sign-in. So the keys
-    // going to a window under the pointer (hovered, or clicked) leave it out; a switch by key (Alt+Tab, a workspace,
-    // a new window) folds it.
-    Connections {
-        target: Hyprland
-        enabled: root.signinPhase === "open"
-        function onRawEvent(event) {
-            if (event.name === "openwindow") {
-                const f = event.data.split(",");
-                if (f.length < 3 || f[2] !== "browser-signin")
-                    return;
-                root.signinAddress = `0x${f[0]}`;
-                const at = root.signinPagePos();
-                Hyprland.dispatch(`hl.dsp.window.move({ x = ${at.x}, y = ${at.y}, window = "address:${root.signinAddress}" })`);
-                root.signinMapped();
-            } else if (event.name === "activewindowv2") {
-                const a = event.data.trim();
-                if (a.length === 0 || a === ",")
-                    return;
-                if (`0x${a}` === root.signinAddress) {
-                    root.signinFocused = true;
-                } else if (root.signinFocused && root.signinAddress !== "") {
-                    signinFocusCheck.target = `0x${a}`;
-                    signinFocusCheck.running = true;
-                }
-            } else if (event.name === "closewindow" && `0x${event.data.trim()}` === root.signinAddress) {
-                root.signinAddress = "";
-            }
-        }
-    }
-
-    Process {
-        id: signinFocusCheck
-        property string target: ""
-        command: ["sh", "-c", "hyprctl -j cursorpos; echo '@@'; hyprctl -j clients"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let cursor, clients;
-                try {
-                    const parts = text.split("@@");
-                    cursor = JSON.parse(parts[0]);
-                    clients = JSON.parse(parts[1]);
-                } catch (e) {
-                    return;
-                }
-                const w = clients.find(c => c.address === signinFocusCheck.target);
-                const pointed = w && cursor.x >= w.at[0] && cursor.x < w.at[0] + w.size[0] && cursor.y >= w.at[1] && cursor.y < w.at[1] + w.size[1];
-                if (w && !pointed && root.signinPhase === "open")
-                    root.signinAsideRequested("focus");
-            }
-        }
-    }
-
-    // A code from your phone (KDE Connect relays its notifications) in the last 2 minutes, offered under the page
-    // while its code field has the keys. In memory only, never written anywhere; gone after 2 minutes or once used.
-    property var phoneCode: null       // { code, at }
-    readonly property bool signinCodeShown: root.signinCode && root.phoneCode !== null
-    Connections {
-        target: Notifications
-        function onNotify(notification) {
-            const n = notification;
-            if ((n.desktopEntry ?? "") !== "org.kde.kdeconnect.daemon" && !/kde ?connect/i.test(n.appName ?? ""))
-                return;
-            const text = `${n.summary ?? ""} ${n.body ?? ""}`;
-            if (!/(code|kod|otp|pin|verif|passcode|password|login|sign.?in|G-\d)/i.test(text))
-                return;
-            const m = /(^|\D)(\d{3}[ -]\d{3}|\d{4,8})(\D|$)/.exec(text);
-            if (!m)
-                return;
-            root.phoneCode = { "code": m[2].replace(/\D/g, ""), "at": Date.now() };
-            phoneCodeExpiry.restart();
-        }
-    }
-    Timer {
-        id: phoneCodeExpiry
-        interval: 120000
-        onTriggered: root.phoneCode = null
-    }
-    function signinFill() {
-        if (!root.phoneCode)
-            return;
-        root.signinSend({ "op": "fill", "text": root.phoneCode.code });
-        root.phoneCode = null;
-        phoneCodeExpiry.stop();
-    }
 
     property real lockedAt: 0
     Connections {
@@ -2256,22 +1744,12 @@ Singleton {
             }
         }
     }
-    // Since `since`: sessions finished, sessions waiting now, things that arrived (files, PRs).
-    // Locked at 23:00 and unlocked at 08:00, the window opens before midnight - which Journal's
-    // in-memory day cannot hold - so it comes from the day files, and the brief is asked for
-    // once they have been read.
+    // Since `since`: things that arrived (files, PRs).
     function awayBrief(since) {
         Journal.since(since, ev => {
-            const done = new Set(ev.filter(e => e.kind === "session.done").map(e => e.session)).size;
-            const waiting = AgentSessions.sessions.filter(s => s.state === "waiting").length;
             const arrived = ev.filter(e => e.kind.startsWith("file.") || e.kind.startsWith("pr.")).length;
-            const left = [];
-            if (done > 0)
-                left.push(`${done} finished`);
-            if (waiting > 0)
-                left.push(`${waiting} waiting`);
             const right = arrived > 0 ? `${arrived} arrived` : "";
-            root.requestBrief({ "left": left.join(" · "), "right": right }, 90);
+            root.requestBrief({ "left": "", "right": right }, 90);
         });
     }
 
@@ -2290,29 +1768,12 @@ Singleton {
             root.closeRequested();
         }
 
-        function ask(): void {
-            root.openAsk("shortcut", [], "");
-        }
-
-        // a file for the quick chat (the region selector's crop)
-        function askWith(path: string): void {
-            root.openAsk("capture", [Claude.fileChip(path)], "");
-        }
-
-        // a question for the notch: it lands in the box and the person presses Enter.
-        // (It used to send at once, which let any program running as the user start an agent.)
-        function askSend(text: string): void {
-            root.openAsk("ipc", [], "");
-            if (text.length)
-                Claude.draftText = text;
-        }
-
         // `island poll`: run the pull request and disk checks now (after a push, or a test).
         function poll(): void {
             root.pollNow();
         }
 
-        // scripts/activity/hyprland-dialog: an app stopped answering. "shown" when the notch took it;
+        // an app stopped answering. "shown" when the notch took it;
         // anything else and the wrapper falls back to Hyprland's own dialog.
         function notAnswering(json: string): string {
             let n;
@@ -2349,31 +1810,6 @@ Singleton {
 
         function end(status: string): void {
             root.endActivity(status);
-        }
-
-        // the browser's Ctrl+L (states/IslandAddress.qml): "open", or "off" when no notch shows it
-        function address(socket: string, monitor: string, mode: string): string {
-            return root.openAddress(socket, monitor, mode);
-        }
-        function addressType(text: string): void {
-            root.addressTyped(text);
-        }
-        // down, up, enter, alt+enter, shift+enter, tab, escape
-        function addressKey(key: string): void {
-            root.addressKeyed(key);
-        }
-
-        // the browser's sign-in popup in the notch: "open", or "off" when no notch shows it
-        function signin(socket: string, monitor: string, mode: string): string {
-            return root.openSignin(socket, monitor, mode);
-        }
-        // read-only, for tests: where the sign-in is
-        function signinState(): string {
-            return JSON.stringify({ "phase": root.signinPhase, "aside": root.signinAside, "screen": root.signinScreen,
-                "page": [root.signinPageWidth, root.signinPageHeight], "sheet": [root.signinSheetWidth, root.signinSheetHeight],
-                "band": root.signinBand, "address": root.signinAddress, "focused": root.signinFocused,
-                "ask": root.signinAsk ? root.signinAsk.kind : "", "code": root.signinCodeShown, "agents": root.signinAgents,
-                "queue": root.queue.map(q => q.name), "transient": root.transientState });
         }
     }
 

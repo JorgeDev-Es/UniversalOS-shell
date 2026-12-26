@@ -1,7 +1,7 @@
 #!/bin/sh
 # The folder of the focused window, for a quick question asked from the notch: a terminal's
 # working directory (what its shell runs in the foreground, else the shell, as
-# services/Attention.qml cwdFor reads it), the folder open in Files, the project open in Code.
+# services/Attention.qml cwdFor reads it) or the folder open in Files.
 # Anything else, or nothing found: home.
 TACIT_SHELL=${TACIT_SHELL:-$HOME/.config/quickshell/tacit}  # the shell's folder (the package sets TACIT_SHELL)
 w=$(hyprctl activewindow -j 2>/dev/null)
@@ -19,8 +19,6 @@ case "$class" in
         for p in $fg $sh; do
             c=$(readlink "/proc/$p/cwd" 2>/dev/null) && [ -d "$c" ] && { d=$c; break; }
         done ;;
-    graphis)
-        d=$(qs -p "$TACIT_SHELL/code.qml" ipc call code root 2>/dev/null) ;;
     org.quickshell)
         # the shell's own windows share its class; Files is the one with a folder
         if [ "$title" = "Files" ]; then

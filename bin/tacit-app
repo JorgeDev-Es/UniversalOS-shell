@@ -5,33 +5,19 @@
 #   tacit-app call <app> <fn> [args]  one IPC call to it
 #   tacit-app focus <app>             bring its window forward
 #
-# <app> is praxis (claude.qml), graphis (code.qml), viewer (viewer.qml), activity (activity.qml) or store (store.qml, "Apps"). `ensure` exits non-zero, having said so on
+# <app> is viewer (viewer.qml). `ensure` exits non-zero, having said so on
 # screen, when the app cannot be reached; the caller decides what to do without it.
 #
-# claude-hand, code-open and code-file each carried their own copy of this - the same probe, lock,
-# setsid, poll, log trim, failure notice and pid focus, with small divergences that made them
-# behave differently under a race, and code-open had no lock at all, which is why the launcher
-# started a second editor beside the one already running. One copy, three one-line callers.
+# Shared launcher helper for Tacit's own quickshell apps: probe, lock, setsid, poll,
+# log trim, failure notice and pid focus.
 TACIT_SHELL=${TACIT_SHELL:-$HOME/.config/quickshell/tacit}  # the shell's folder (the package sets TACIT_SHELL)
 set -u
 
 app_paths() {
 	case "$1" in
-	praxis)
-		qml="$TACIT_SHELL/claude.qml"; target=claudeapp
-		log="$HOME/.cache/claude-app.log"; lock=claude-app; shown=Praxis ;;
-	graphis)
-		qml="$TACIT_SHELL/code.qml"; target=code
-		log="$HOME/.cache/code.log"; lock=code-app; shown=Graphis ;;
 	viewer)
 		qml="$TACIT_SHELL/viewer.qml"; target=viewer
 		log="$HOME/.cache/viewer.log"; lock=viewer-app; shown=Viewer ;;
-	activity)
-		qml="$TACIT_SHELL/activity.qml"; target=activity
-		log="$HOME/.cache/activity.log"; lock=activity-app; shown=Activity ;;
-	store)
-		qml="$TACIT_SHELL/store.qml"; target=store
-		log="$HOME/.cache/store.log"; lock=store-app; shown=Apps ;;
 	*)
 		echo "tacit-app: no app called '$1'" >&2; exit 2 ;;
 	esac
@@ -41,7 +27,7 @@ app_paths() {
 up() { qs -p "$qml" ipc call "$target" state >/dev/null 2>&1; }
 
 cmd=${1:-}
-[ $# -ge 2 ] || { echo "tacit-app: ensure|call|focus <praxis|graphis|viewer|activity|store>" >&2; exit 2; }
+[ $# -ge 2 ] || { echo "tacit-app: ensure|call|focus <viewer>" >&2; exit 2; }
 app_paths "$2"
 
 case "$cmd" in
@@ -93,7 +79,7 @@ focus)
 	exit 0
 	;;
 *)
-	echo "tacit-app: ensure|call|focus <praxis|graphis|viewer|activity|store>" >&2
+	echo "tacit-app: ensure|call|focus <viewer>" >&2
 	exit 2
 	;;
 esac

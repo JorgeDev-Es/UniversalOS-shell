@@ -287,52 +287,6 @@ Singleton {
             "function __notch_prefill --on-event fish_prompt; commandline -r -- $__notch_cmd; functions -e __notch_prefill; set -e __notch_cmd; end"]);
     }
 
-    // ------------------------------------------------------------------ hand to Claude
-    // ONE door to an agent, whatever came in: a row's button, text dropped on the notch. A new
-    // Claude session opens in the folder of the session the thing came from, else the one you
-    // used last, with the thing as its first message.
-    function folderFor(address) {
-        const byWindow = (address + "").length > 0
-            ? AgentSessions.sessions.find(s => s.address === address && (s.cwd + "").length > 0) : null;
-        const last = byWindow ?? AgentSessions.sessions.slice().sort((a, b) => b.since - a.since).find(s => (s.cwd + "").length > 0);
-        // a session on a thread hands off in the thread's place
-        const thread = last ? Threads.forSession(last.id) : null;
-        if (thread && (thread.place ?? "").length > 0)
-            return thread.place;
-        return last ? last.cwd : FileUtils.trimFileProtocol(Directories.home);
-    }
-    function promptFor(item) {
-        const t = (item.text + "").trim();
-        const look = "What is this, and what should I do about it?";
-        if ((item.path + "").length > 0)
-            return `Look at ${item.path}. ${look}`;
-        switch (item.kind) {
-        case "url":
-            return `Look at ${t}. What matters here for me?`;
-        case "path":
-            return `Look at ${t.replace(/^~/, FileUtils.trimFileProtocol(Directories.home))}. ${look}`;
-        case "error":
-        case "command":
-            return `${t}\n\n${look}`;
-        }
-        return t;  // plain text is the task itself
-    }
-    function hand(item) {
-        root.launch(root.folderFor(item.address), root.promptFor(item));
-    }
-    function handText(text) {
-        const t = (text + "").trim();
-        const prompt = /^https?:\/\/\S+$/i.test(t) ? `Look at ${t}. What matters here for me?` : t;
-        root.launch(root.folderFor(""), prompt);
-    }
-    // Into the Claude app (claude-hand starts it if needed and falls back to foot + claude).
-    function launch(cwd, prompt) {
-        Claude.hand("new", cwd, prompt);
-    }
-    function canHand(item) {
-        return item.kind !== "secret" && item.kind !== "image" && item.kind !== "command" && item.kind !== "downloading";
-    }
-
     function back(item) {
         if ((item.address + "").length > 0)
             Hyprland.dispatch(`hl.dsp.focus({ window = "address:${item.address}" })`);

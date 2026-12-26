@@ -18,26 +18,23 @@ import qs.modules.common.functions
 Item {
     id: root
 
-    // "idle", "open", "address" (the browser's Ctrl+L sheet), "signin" (its sign-in holds the sheet), "signinPeek"
-    // (the sign-in breathing in), "signinWait" (it waits as a wing), "recordSheet" (the recording's choice or card),
-    // or a peek name.
+    // "idle", "open", "recordSheet" (the recording's choice or card), or a peek name.
     property string notchState: "idle"
     property string loadedState: "idle"
     readonly property real wing: IslandController.wingFor(root.loadedState)
     readonly property string glyph: IslandController.ambientGlyph
     readonly property bool isDot: root.glyph === "circle"
     // a peek shows its point: the time and the status glyph step back to meta
-    readonly property bool pointShown: !["idle", "open", "address", "signin", "signinPeek", "signinWait", "notAnswering", "recordSheet"].includes(root.loadedState)
+    readonly property bool pointShown: !["idle", "open", "notAnswering", "recordSheet"].includes(root.loadedState)
 
     implicitHeight: 34
 
-    // At rest the wings still change - music starts, a timer runs, a session begins working -
+    // At rest the wings still change - music starts, a timer runs -
     // while notchState stays "idle". Those are a state change as far as the header is concerned,
     // so they crossfade too. Kept out of notchState itself: IslandController.geometryFor and
     // wingFor switch on that string and would not know the name.
     readonly property string idleSub: (IslandController.mediaVisible ? "m" : "")
         + (IslandController.focusRunning ? "t" : "")
-        + (AgentSessions.active !== null ? "s" : "")
     property string loadedIdleSub: root.idleSub   // bound until the first crossfade hands it over
 
     onNotchStateChanged: root.swapWings()
@@ -203,7 +200,7 @@ Item {
         anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
         active: root.glyph !== ""
-        visible: active && !GlobalStates.gridOver && !["open", "address", "signin", "signinPeek", "signinWait", "recordSheet"].includes(root.loadedState)
+        visible: active && !GlobalStates.gridOver && !["open", "recordSheet"].includes(root.loadedState)
 
         sourceComponent: MaterialSymbol {
             id: statusGlyph
@@ -301,18 +298,9 @@ Item {
                 return artWing;
             if (root.loadedIdleSub.includes("t"))
                 return timerGlyphWing;
-            return root.loadedIdleSub.includes("s") ? sessionNameWing : null;
+            return null;
         case "open":
             return dateWing;
-        case "address":
-            return addressTaskWing;
-        case "signin":
-        case "signinPeek":
-            return signinHostWing;
-        case "signinWait":
-            return signinWaitLeftWing;
-        case "signedIn":
-            return signedInLeftWing;
         case "volume":
         case "brightness":
             return meterLabelWing;
@@ -346,7 +334,7 @@ Item {
                 return timerWing;
             if (root.loadedIdleSub.includes("m"))
                 return spectrumWing;
-            return root.loadedIdleSub.includes("s") ? sessionActivityWing : null;
+            return null;
         case "open":
             // boring.notch OpenNotchHUD: a volume/brightness change while open takes the right
             // side of the header (BoringHeader.swift:38-40); the sheet stays put. Every other
@@ -356,26 +344,6 @@ Item {
             if (IslandController.transientState === "volume" || IslandController.transientState === "brightness")
                 return meterBarWing;
             return openPeekWing;
-        case "address":
-            // a peek while it is open takes this side, as it does over the open sheet
-            if (!IslandController.transientShowing)
-                return addressPagesWing;
-            if (IslandController.transientState === "volume" || IslandController.transientState === "brightness")
-                return meterBarWing;
-            return openPeekWing;
-        case "signin":
-            // volume, a copy, a download, the battery: this side for their hold, then the way back returns
-            if (!IslandController.transientShowing)
-                return signinBackWing;
-            if (IslandController.transientState === "volume" || IslandController.transientState === "brightness")
-                return meterBarWing;
-            return openPeekWing;
-        case "signinPeek":
-            return signinForWing;
-        case "signinWait":
-            return signinWaitRightWing;
-        case "signedIn":
-            return signedInRightWing;
         case "volume":
         case "brightness":
             return meterBarWing;
@@ -401,8 +369,6 @@ Item {
             return updateAnswerWing;
         case "updated":
             return IslandController.payload?.notes ? updatedNotesWing : messageGlyphWing;
-        case "claudeAsk":
-            return IslandController.payload?.permission ? claudeAnswerWing : messageGlyphWing;
         case "flow":
             if (IslandController.sandReady)     // the sand says it
                 return null;
@@ -421,7 +387,7 @@ Item {
         let point = (p?.text ?? "").replace(/\s+/g, " ").trim();
         let rest = (p?.value ?? "") + "";
         const dot = point.indexOf(" · ");
-        if (state === "claudeAsk" || state === "flow") {
+        if (state === "flow") {
             // whole
         } else if (dot > 0) {
             const after = point.slice(dot + 3);
@@ -461,7 +427,7 @@ Item {
         font.family: Appearance.font.family.condensed
         font.pixelSize: 15
         elide: Text.ElideRight
-        maximumLineCount: 1   // a wing is one line; a text with line breaks (a script Claude asks to run) painted all of them over the pill
+        maximumLineCount: 1   // a wing is one line
         color: IslandController.contentColor
     }
 
@@ -593,38 +559,6 @@ Item {
                     font.family: Appearance.font.family.numbers
                     color: IslandController.subtextColor
                 }
-            }
-        }
-    }
-
-    // -- address (the browser's Ctrl+L): the task left, its pages right, at the sheet's 28 px edge
-    Component {
-        id: addressTaskWing
-        Item {
-            StyledText {
-                anchors.left: parent.left
-                anchors.leftMargin: 18
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: IslandController.addressTask
-                elide: Text.ElideRight
-                font.pixelSize: 13
-                font.variableAxes: ({ "wght": 400 })
-                color: Appearance.colors.colOnLayer0
-            }
-        }
-    }
-    Component {
-        id: addressPagesWing
-        Item {
-            StyledText {
-                anchors.right: parent.right
-                anchors.rightMargin: 18
-                anchors.verticalCenter: parent.verticalCenter
-                text: IslandController.addressPages > 0 ? `${IslandController.addressPages} ${IslandController.addressPages === 1 ? "page" : "pages"}` : ""
-                font.pixelSize: 13
-                font.variableAxes: ({ "wght": 400 })
-                color: Appearance.colors.colSubtext
             }
         }
     }
@@ -813,8 +747,7 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 horizontalAlignment: Text.AlignRight
-                // a question rather than a permission is answered in the sheet
-                text: root.loadedState === "claudeAsk" ? "needs an answer" : root.parts(root.loadedState, IslandController.payload).rest
+                text: root.parts(root.loadedState, IslandController.payload).rest
             }
         }
     }
@@ -847,28 +780,6 @@ Item {
                     const p = IslandController.payload;
                     IslandController.dismiss();
                     WindowBand.act(p?.verb ?? "", p?.address ?? "");
-                }
-            }
-        }
-    }
-
-    // -- Claude asks to run something: answered from the pill, like the wallpaper's Undo.
-    // "Always allow" is not here; it lives in the sheet and the app, next to the full request.
-    Component {
-        id: claudeAnswerWing
-        Item {
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 12
-                StripPill {
-                    text: "Deny"
-                    action: () => { Claude.answer(IslandController.payload?.claudeId ?? "", IslandController.payload?.request ?? "", false); IslandController.dismiss(); }
-                }
-                StripPill {
-                    text: "Allow"
-                    ring: true
-                    action: () => { Claude.answer(IslandController.payload?.claudeId ?? "", IslandController.payload?.request ?? "", true); IslandController.dismiss(); }
                 }
             }
         }
@@ -1104,48 +1015,7 @@ Item {
             }
         }
     }
-    // A working session at rest: its thread or name left, what it is doing right.
-    Component {
-        id: sessionNameWing
-        Item {
-            StripDot {
-                id: workDot
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                sand: true
-            }
-            StripWords {
-                anchors.left: workDot.right
-                anchors.leftMargin: 8
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: AgentSessions.activeLabel
-            }
-        }
-    }
-    // what it is doing; the other agents at work as a count after it ("+2"), one wing for all of them
-    Component {
-        id: sessionActivityWing
-        Item {
-            StripWords {
-                anchors.left: parent.left
-                anchors.right: others.visible ? others.left : parent.right
-                anchors.rightMargin: others.visible ? 8 : 0
-                anchors.verticalCenter: parent.verticalCenter
-                horizontalAlignment: Text.AlignRight
-                text: AgentSessions.activeLine
-            }
-            StripNum {
-                id: others
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                visible: AgentSessions.workingCount > 1
-                text: `+${AgentSessions.workingCount - 1}`
-            }
-        }
-    }
-
-    // The restart brief: sessions left, uncommitted repos right, text only.
+    // The restart brief: uncommitted repos, text only.
     Component {
         id: briefLeftWing
         Item {
@@ -1179,303 +1049,6 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 horizontalAlignment: Text.AlignRight
                 text: Qt.formatDate(new Date(), "ddd d MMM")
-            }
-        }
-    }
-
-    // -- the browser's sign-in (IslandController's sign-in, states/IslandSignin.qml). The host is the shell's to draw,
-    // where no page can: lock (or a warning, plain http) and the popup's host left; at the right the way back, "for"
-    // and the opener's own favicon and host, which lifts into "back to" when pointed at and closes the sign-in.
-    // the opener's favicon (a letter tile without one), or for an app's sign-in that app's icon (a glyph without one)
-    component SiteIcon: Item {
-        id: siteIcon
-        property string source: ""
-        property string host: ""
-        property bool app: false
-        // the icon theme's, else hicolor's own (the theme here does not reach it: foot's foot.svg); a name with neither
-        // fails to load, and the glyph shows
-        readonly property string appName: siteIcon.app && siteIcon.host !== "" ? AppSearch.guessIcon(siteIcon.host) : ""
-        readonly property string appIcon: siteIcon.appName === "" ? ""
-            : Quickshell.iconPath(siteIcon.appName, true) || `file:///usr/share/icons/hicolor/scalable/apps/${siteIcon.appName}.svg`
-        implicitWidth: 18
-        implicitHeight: 18
-        MaterialSymbol {
-            anchors.centerIn: parent
-            visible: siteIcon.app && iconImage.status !== Image.Ready
-            text: "window"
-            iconSize: 16
-            color: IslandController.subtextColor
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: 5
-            visible: !siteIcon.app && iconImage.status !== Image.Ready
-            color: Appearance.colors.colLayer2
-            StyledText {
-                anchors.centerIn: parent
-                text: (siteIcon.host.replace(/^www\./, "")[0] ?? "").toUpperCase()
-                font.pixelSize: 11
-                font.weight: Font.Bold
-                color: Appearance.colors.colOnLayer2
-            }
-        }
-        Image {
-            id: iconImage
-            anchors.fill: parent
-            source: siteIcon.app ? siteIcon.appIcon : siteIcon.source
-            visible: status === Image.Ready
-            asynchronous: true
-            fillMode: Image.PreserveAspectFit
-            sourceSize.width: 36
-            sourceSize.height: 36
-            // a favicon is rounded into a tile; an app's icon has its own shape
-            layer.enabled: !siteIcon.app
-            layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                    width: siteIcon.width
-                    height: siteIcon.height
-                    radius: 5
-                }
-            }
-        }
-    }
-    Component {
-        id: signinHostWing
-        Item {
-            readonly property bool secure: IslandController.signin.secure !== false
-            Row {
-                anchors.left: parent.left
-                anchors.leftMargin: 8
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
-                // dictation or the mic on: always here, first
-                MaterialSymbol {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: IslandController.micLive || Dictation.active
-                    text: "mic"
-                    iconSize: 16
-                    color: Appearance.colors.colPrimary
-                }
-                MaterialSymbol {
-                    id: lockGlyph
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: parent.parent.secure ? "lock" : "warning"
-                    iconSize: 14
-                    color: parent.parent.secure ? IslandController.subtextColor : Appearance.colors.colError
-                }
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, parent.width - lockGlyph.width - 6 - (IslandController.micLive || Dictation.active ? 22 : 0))
-                    text: IslandController.signin.host ?? ""
-                    elide: Text.ElideLeft
-                    font.pixelSize: 15
-                    font.weight: Font.Medium
-                    color: parent.parent.secure ? IslandController.contentColor : Appearance.colors.colError
-                }
-            }
-        }
-    }
-    Component {
-        id: signinForWing
-        Item {
-            WingText {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.rightMargin: 2
-                anchors.verticalCenter: parent.verticalCenter
-                horizontalAlignment: Text.AlignRight
-                text: `sign in for ${IslandController.signin.opener ?? ""}`
-                font.family: Appearance.font.family.main
-                font.pixelSize: 14
-                color: IslandController.subtextColor
-            }
-        }
-    }
-    Component {
-        id: signinBackWing
-        Item {
-            id: backWing
-            Row {
-                anchors.right: parent.right
-                anchors.rightMargin: 2
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
-                // an agent asking waits behind the sign-in: one click opens it
-                Item {
-                    id: agentPill
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: IslandController.signinAgents > 0
-                    width: visible ? agentRow.implicitWidth + 16 : 0
-                    height: 24
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 12
-                        color: agentArea.containsMouse ? ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.9) : "transparent"
-                    }
-                    Row {
-                        id: agentRow
-                        anchors.centerIn: parent
-                        spacing: 4
-                        MaterialSymbol {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "back_hand"
-                            iconSize: 14
-                            color: Appearance.colors.colPrimary
-                        }
-                        StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: `${IslandController.signinAgents} waiting`
-                            font.pixelSize: 14
-                            color: Appearance.colors.colPrimary
-                        }
-                    }
-                    MouseArea {
-                        id: agentArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: IslandController.signinAsideRequested("agent")
-                    }
-                }
-                Item {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: backRow.implicitWidth + 16
-                    height: 24
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 12
-                        color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, backArea.pressed ? 0.84 : 0.9)
-                        opacity: backArea.containsMouse ? 1 : 0
-                        Behavior on opacity {
-                            Anim {
-                                type: Anim.DefaultEffects
-                            }
-                        }
-                    }
-                    Row {
-                        id: backRow
-                        anchors.centerIn: parent
-                        spacing: 6
-                        MaterialSymbol {
-                            id: backGlyph
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: backArea.containsMouse
-                            text: "undo"
-                            iconSize: 14
-                            color: IslandController.contentColor
-                        }
-                        StyledText {
-                            id: backWord
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: backArea.containsMouse ? "back to" : "for"
-                            font.pixelSize: 14
-                            color: backArea.containsMouse ? IslandController.contentColor : IslandController.subtextColor
-                        }
-                        SiteIcon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            source: IslandController.signin.icon ?? ""
-                            host: IslandController.signin.opener ?? ""
-                            app: IslandController.signin.app === true
-                        }
-                        StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            // what the wing has left after the pill's padding, its words, the icon and the agent's pill
-                            width: Math.max(0, Math.min(implicitWidth, backWing.width - 2 - 16 - backWord.implicitWidth - 18 - 12
-                                - (backGlyph.visible ? backGlyph.implicitWidth + 6 : 0) - (agentPill.visible ? agentPill.width + 6 : 0)))
-                            text: IslandController.signin.opener ?? ""
-                            elide: Text.ElideLeft
-                            font.pixelSize: 14
-                            font.weight: backArea.containsMouse ? Font.Medium : Font.Normal
-                            color: backArea.containsMouse ? IslandController.contentColor : IslandController.subtextColor
-                        }
-                    }
-                    MouseArea {
-                        id: backArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: IslandController.signinBack()
-                    }
-                }
-            }
-        }
-    }
-    // waiting: lock and "Sign in" left, for whom right (or how many wait)
-    Component {
-        id: signinWaitLeftWing
-        Item {
-            Row {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
-                MaterialSymbol {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "lock"
-                    iconSize: 15
-                    color: Appearance.colors.colPrimary
-                }
-                WingText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Sign in"
-                }
-            }
-        }
-    }
-    Component {
-        id: signinWaitRightWing
-        Item {
-            readonly property int count: IslandController.signin.count ?? 1
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
-                WingText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: parent.parent.count > 1 ? `${parent.parent.count} sign-ins` : "for"
-                    color: IslandController.subtextColor
-                }
-                SiteIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: parent.parent.count <= 1
-                    source: IslandController.signin.icon ?? ""
-                    host: IslandController.signin.opener ?? ""
-                    app: IslandController.signin.app === true
-                }
-                WingText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: parent.parent.count <= 1
-                    width: Math.min(implicitWidth, parent.parent.width - 52)
-                    text: IslandController.signin.opener ?? ""
-                    elide: Text.ElideLeft
-                    color: IslandController.subtextColor
-                }
-            }
-        }
-    }
-    // the breath out: signed in, and where the keys went back to
-    Component {
-        id: signedInLeftWing
-        Item {
-            StripWords {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                point: true
-                text: IslandController.payload?.text ?? "Signed in"
-            }
-        }
-    }
-    Component {
-        id: signedInRightWing
-        Item {
-            StripWords {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                horizontalAlignment: Text.AlignRight
-                text: `back to ${IslandController.payload?.opener ?? ""}`
-                elide: Text.ElideLeft
             }
         }
     }

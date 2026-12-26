@@ -128,9 +128,9 @@ Singleton {
         const a = (address ?? "").replace(/^0x/, "");
         return Hyprland.toplevels.values.find(t => (t.address ?? "").replace(/^0x/, "") === a) ?? null;
     }
-    // The dock's id for a window's class. TaskbarApps lower-cases and aliases ("browser-cef" -> "thyris"), while the
+    // The dock's id for a window's class. TaskbarApps lower-cases and aliases, while the
     // plugin's window says the raw id; the button that takes a window is looked up by the dock's id, so the band must
-    // send it too (before, an X11 window sent "" and Thyris sent "browser-cef", and no button ever lit).
+    // send it too.
     function dockId(cls) {
         const c = String(cls ?? "").toLowerCase();
         return TaskbarApps.aliases[c] ?? c;
@@ -199,8 +199,7 @@ Singleton {
     }
 
     // the names the dock gives Tacit's own programs (PaletteDock.known), so the notch and the dock say the same
-    readonly property var known: ({ "org.quickshell": "Pinax", "praxis": "Praxis", "browser": "Thyris", "browser-cef": "Thyris",
-                                    "thyris": "Thyris", "viewer": "Viewer", "graphis": "Graphis", "settings": "Settings",
+    readonly property var known: ({ "org.quickshell": "Pinax", "viewer": "Viewer", "settings": "Settings",
                                     "foot": "Terminal" })
     function nameFor(cls) {
         if (root.known[cls])

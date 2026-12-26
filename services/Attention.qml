@@ -19,66 +19,19 @@ Singleton {
     readonly property var top: ToplevelManager.activeToplevel
     readonly property string app: root.top?.appId ?? ""
     readonly property string rawTitle: root.top?.title ?? ""
-    readonly property string title: {
-        root.threadsRev;   // again when Opsis's thread names change
-        return root.cleanTitle(root.app, root.rawTitle);
-    }
+    readonly property string title: root.cleanTitle(root.app, root.rawTitle)
     readonly property string address: root.top?.HyprlandToplevel?.address ? `0x${root.top.HyprlandToplevel.address}` : ""
     readonly property bool terminal: ["foot", "footclient", "kitty", "alacritty", "org.wezfurlong.wezterm", "com.mitchellh.ghostty"].includes(root.app)
-    // "browser" is Thyris's Qt build, "browser-cef" its CEF build (the one now run and packaged)
-    readonly property bool thyris: root.app === "browser" || root.app === "browser-cef"
-    readonly property bool browser: root.thyris || ["zen", "zen-browser", "firefox", "chromium", "thorium-browser", "google-chrome"].some(b => root.app.toLowerCase().includes(b))
+    readonly property bool browser: ["zen", "zen-browser", "firefox", "chromium", "thorium-browser", "google-chrome"].some(b => root.app.toLowerCase().includes(b))
     // A private window's title is nobody's business: nothing that happens in it is recorded.
-    // Opsis titles a private window "Private · <page>" (RailRows.privateTitle).
     readonly property bool privateWindow: /private browsing|inprivate|incognito|privat fönster/i.test(root.rawTitle)
-        || (root.thyris && /^Private( · |$)/.test(root.rawTitle))
 
-    // "Tiger wallpapers 4k — Zen Browser" -> "Tiger wallpapers 4k"; Opsis's
-    // "<page> · <thread>" (RailRows.windowTitle) -> "<page>", cut only when <thread> is the name
-    // of one of its threads (page titles hold " · " too); Opsis with no page ("Browser") -> "".
+    // "Tiger wallpapers 4k — Zen Browser" -> "Tiger wallpapers 4k"
     function cleanTitle(app, title) {
         let t = (title ?? "").trim();
         t = t.replace(/\s+[—–-]\s+(Zen Browser|Zen|Mozilla Firefox|Firefox|Chromium|Thorium|Google Chrome)$/i, "");
-        if (app === "browser" || app === "browser-cef") {
-            if (t === "Browser")
-                return "";
-            if (t.includes(" · ")) {
-                const thread = root.threadNames().filter(n => t.length > n.length + 3 && t.endsWith(" · " + n))
-                    .reduce((a, n) => n.length > a.length ? n : a, "");
-                if (thread.length > 0)
-                    t = t.slice(0, t.length - thread.length - 3);
-            }
-        }
         t = t.replace(/^\(\d+\)\s+/, "");   // "(3) Inbox" badges
         return t;
-    }
-
-    // Opsis's thread names (threads.json; RailRows.windowTitle names only threads of 2+ pages):
-    // read again when Opsis saves it, parsed only when an Opsis title has a " · " to cut.
-    property int threadsRev: 0
-    readonly property var threadCache: ({ "names": null })
-    function threadNames() {
-        if (root.threadCache.names === null) {
-            try {
-                root.threadCache.names = (JSON.parse(opsisThreads.text()).threads ?? [])
-                    .filter(t => (t.pages?.length ?? 0) > 1 && typeof t.title === "string" && t.title.length > 0).map(t => t.title);
-            } catch (e) {
-                root.threadCache.names = [];
-            }
-        }
-        return root.threadCache.names;
-    }
-    FileView {
-        id: opsisThreads
-        path: `${Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share"}/browser/threads.json`
-        blockLoading: true   // this singleton is made on first use, which reads the names at once
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            root.threadCache.names = null;
-            root.threadsRev++;
-        }
     }
 
     // The folder a terminal window is in: its shell's cwd (the first child of the terminal's

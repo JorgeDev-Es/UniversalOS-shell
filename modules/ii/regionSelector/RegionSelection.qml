@@ -28,7 +28,7 @@ PanelWindow {
     }
 
     // Modes
-    enum SnipAction { Copy, Edit, Search, CharRecognition, Record, RecordWithSound, Claude } 
+    enum SnipAction { Copy, Edit, Search, CharRecognition, Record, RecordWithSound } 
     enum SelectionMode { RectCorners, Circle }
     enum Phase { Select, Post }
     property var action: RegionSelection.SnipAction.Copy
@@ -211,8 +211,6 @@ PanelWindow {
     case RegionSelection.SnipAction.Record:
     case RegionSelection.SnipAction.RecordWithSound:
         return "videocam";
-    case RegionSelection.SnipAction.Claude:
-        return "chat";
     default:
         return "";
     }
@@ -228,8 +226,6 @@ PanelWindow {
         return `${root.stripVerb} to record this region`;
     case RegionSelection.SnipAction.RecordWithSound:
         return `${root.stripVerb} to record this region, with sound`;
-    case RegionSelection.SnipAction.Claude:
-        return `${root.stripVerb} to ask Claude about it`;
     default:
         return "";
     }
@@ -244,8 +240,6 @@ PanelWindow {
     case RegionSelection.SnipAction.Record:
     case RegionSelection.SnipAction.RecordWithSound:
         return "Release to start recording";
-    case RegionSelection.SnipAction.Claude:
-        return "Release to ask Claude";
     default:
         return "";
     }
@@ -372,8 +366,6 @@ PanelWindow {
                 return ScreenshotAction.Action.Record;
             case RegionSelection.SnipAction.RecordWithSound:
                 return ScreenshotAction.Action.RecordWithSound;
-            case RegionSelection.SnipAction.Claude:
-                return ScreenshotAction.Action.Claude;
             default:
                 console.warn("[Region Selector] Unknown snip action, skipping snip.");
                 root.dismiss();

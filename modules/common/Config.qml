@@ -331,7 +331,7 @@ Singleton {
             // and read nowhere; they named kcmshell6 pages this desktop does not open.
             property JsonObject apps: JsonObject {
                 property string changePassword: "foot --hold fish -i -c 'passwd'"
-                property string taskManager: "activity-open"   // Tacit's Activity (was foot btop)
+                property string taskManager: "foot btop"
                 property string terminal: "foot" // This is only for shell actions
                 property string update: "foot --hold fish -i -c 'pkexec pacman -Syu'"
             }
@@ -711,7 +711,6 @@ Singleton {
                     property bool actions: true
                     property bool flow: true
                     property bool command: true
-                    property bool claude: true
                     property bool web: true
                 }
             }
@@ -753,9 +752,8 @@ Singleton {
                 property real hoverRegionHeight: 2
                 property bool pinnedOnStartup: false
                 property bool hoverToReveal: true // When false, only reveals on empty workspace
-                // Tacit's own apps, all shipped by its packages, in the owner's order (2026-10-16): Praxis, Files,
-                // the terminal, Thyris, Graphis, Settings. A default naming apps it does not ship shows broken icons.
-                property list<string> pinnedApps: ["praxis", "org.quickshell", "foot", "thyris", "graphis", "settings"] // IDs of pinned entries
+                // Tacit's own apps, all shipped by its packages: Files, the terminal, Settings.
+                property list<string> pinnedApps: ["org.quickshell", "foot", "settings"] // IDs of pinned entries
                 property list<string> ignoredAppRegexes: []
             }
 

@@ -65,8 +65,6 @@ Singleton {
             return "zen";
         if (a.includes("firefox"))
             return "firefox";
-        if (a === "browser" || a === "browser-cef")
-            return "thyris";
         if (a.includes("chrom") || a.includes("thorium"))
             return a.includes("thorium") ? "thorium" : "chromium";
         return a.split(".").pop();
@@ -160,16 +158,9 @@ Singleton {
         root.hints = h;
     }
 
-    // Agent edits arrive through the hook: kind agent, the session's folder as the title.
+    // Agent edits arrive through the hook: kind agent.
     function recordEdit(session, path, app) {
-        // `all`, not `sessions`: the stage exists to keep other work off camera during a demo
-        // take, and a row hidden there is still the session that wrote this file.
-        const s = AgentSessions.all.find(x => x.id === session);
-        const cwd = s?.cwd ?? "";
-        // $HOME as the session's folder says nothing ("written by claude · abdul"), so no
-        // title: the row keeps one line instead of growing a second for it
-        const title = cwd.length > 0 && cwd !== root.home ? cwd.split("/").pop() : "";
-        root.record(path, { "kind": "agent", "app": app || "claude", "session": session, "title": title });
+        root.record(path, { "kind": "agent", "app": app || "claude", "session": session, "title": "" });
     }
 
     IpcHandler {

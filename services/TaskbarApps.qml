@@ -26,10 +26,7 @@ Singleton {
     }
 
     property var _entriesById: ({})
-    // One program under two ids: Thyris is pinned as "thyris" (its package's entry; "browser" on a development
-    // machine) while its window says "browser-cef" (the engine's id); its windows go on the pinned one rather than a
-    // second Thyris
-    readonly property var aliases: ({ "browser-cef": root.isPinned("thyris") ? "thyris" : "browser" })
+    readonly property var aliases: ({})
 
     property list<var> apps: {
         var map = new Map();
