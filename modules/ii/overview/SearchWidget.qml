@@ -1019,9 +1019,9 @@ Item {
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
             model: root.rows
-            // rows are handed back to a pool and reused when the results change, not destroyed and
-            // created again on every letter
-            reuseItems: true
+            // Disable delegate pooling: max 7 visible rows, and pooled IconImage delegates
+            // dropped async image://icon/ texture uploads when rapidly typing queries.
+            reuseItems: false
             // only the rows on screen are built; the ones below are made as the list scrolls
             cacheBuffer: 0
 

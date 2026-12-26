@@ -153,14 +153,13 @@ MouseArea {
                 }
             }
         }
-        Loader {
+        IconImage {
+            id: sysIcon
             anchors.centerIn: parent
-            active: !tile.showsPicture && root.iconType === LauncherSearchResult.IconType.System
-            sourceComponent: IconImage {
-                source: Quickshell.iconPath(root.iconName, "image-missing")
-                implicitSize: 22
-                asynchronous: true
-            }
+            visible: !tile.showsPicture && root.iconType === LauncherSearchResult.IconType.System && root.iconName.length > 0
+            source: visible ? Quickshell.iconPath(root.iconName, "image-missing") : ""
+            implicitSize: 22
+            asynchronous: false
         }
         MaterialSymbol {
             anchors.centerIn: parent

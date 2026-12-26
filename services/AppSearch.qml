@@ -121,7 +121,11 @@ Singleton {
     // entry, and PaletteWindows re-resolves every open window on each Hyprland event. The
     // desktop entry list is the only input that can change, so the cache dies with it.
     property var iconCache: ({})
-    onListChanged: root.iconCache = ({})
+    property int cacheVersion: 0
+    onListChanged: {
+        root.iconCache = ({});
+        root.cacheVersion++;
+    }
 
     function guessIcon(str) {
         if (!str || str.length == 0) return "image-missing";
@@ -130,7 +134,8 @@ Singleton {
         // Written in place on purpose: reassigning iconCache here would make every caller's
         // binding depend on a property its own call had just changed.
         const icon = root.resolveIcon(str);
-        root.iconCache[str] = icon;
+        if (root.list.length > 0 || (icon !== "application-x-executable" && icon !== "image-missing"))
+            root.iconCache[str] = icon;
         return icon;
     }
 

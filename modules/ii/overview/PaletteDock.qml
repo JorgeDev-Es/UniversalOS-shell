@@ -523,7 +523,9 @@ Item {
                         width: 24
                         height: 24
                         anchors.verticalCenter: parent.verticalCenter
-                        readonly property string iconPath: pill.symbol.length === 0 ? Quickshell.iconPath(AppSearch.guessIcon(pill.appId), true) : ""
+                        readonly property string iconPath: (pill.symbol.length === 0 && AppSearch.cacheVersion >= 0 && AppSearch.list.length >= 0)
+                            ? Quickshell.iconPath(AppSearch.guessIcon(pill.appId), true)
+                            : ""
                         MaterialSymbol {
                             anchors.centerIn: parent
                             visible: pill.symbol.length > 0
@@ -538,9 +540,9 @@ Item {
                             id: appIcon
                             anchors.centerIn: parent
                             visible: pill.symbol.length === 0 && mark.iconPath.length > 0 && appIcon.status !== Image.Error
-                            // Unload while the dock is hidden so suspend/DPMS cannot leave a stale or dead texture cached
-                            source: pill.symbol.length === 0 && mark.iconPath.length > 0 && root.visible ? mark.iconPath : ""
+                            source: pill.symbol.length === 0 && mark.iconPath.length > 0 ? mark.iconPath : ""
                             implicitSize: 24
+                            asynchronous: false
                         }
                         // no icon to be found (or failed to load): the program's initial, not an empty tile
                         StyledText {
