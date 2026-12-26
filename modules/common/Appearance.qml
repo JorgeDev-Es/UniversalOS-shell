@@ -280,12 +280,12 @@ Singleton {
         // invisible and the controls floated. Alpha 0.72 stays above the blur threshold (0.64).
         // With iOS 27 Liquid Glass enabled, surfaces become luminous translucent optical glass
         // (base alpha 0.66, scaled on bright wallpapers by seeThroughScale).
-        // Apple Liquid Glass: crystal-clear luminous translucent glass (~28% dark tint / ~58% light tint)
-        // so the wallpaper and desktop shine through with crisp specular rims rather than flat matte grey.
+        // Apple Liquid Glass: ultra-translucent crystal glass (~22% dark tint / ~45% light tint)
+        // so the wallpaper and desktop shine clearly through the glass.
         property color colPanelFrost: (Config?.options.appearance.liquidGlass ?? true)
             ? (root.liquidGlass.isDark
-                ? ColorUtils.transparentize(ColorUtils.mix(m3colors.m3surfaceContainerLowest, m3colors.m3surfaceBright, 0.22), 0.72 * root.seeThroughScale)
-                : ColorUtils.transparentize("#f8fafc", 0.42))
+                ? ColorUtils.transparentize(ColorUtils.mix(m3colors.m3surfaceContainerLowest, m3colors.m3surfaceBright, 0.22), 0.78 * root.seeThroughScale)
+                : ColorUtils.transparentize("#f8fafc", 0.55))
             : ColorUtils.transparentize(m3colors.m3surfaceContainerHigh, 0.24 * root.seeThroughScale)
         property color colSurfaceContainerLow: ColorUtils.solveOverlayColor(m3colors.m3background, m3colors.m3surfaceContainerLow, 1 - root.contentTransparency)
         property color colSurfaceContainer: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, 1 - root.contentTransparency)
@@ -323,20 +323,20 @@ Singleton {
             ? true
             : ((Config?.options.appearance.liquidGlassTone === "light") ? false : m3colors.darkmode)
         property color tint: colors.colPanelFrost
-        property color tintTop: ColorUtils.transparentize("#ffffff", isDark ? 0.84 : 0.55)
-        property color tintBottom: ColorUtils.transparentize(m3colors.m3surfaceContainerLowest, isDark ? 0.70 : 0.88)
+        property color tintTop: ColorUtils.transparentize("#ffffff", isDark ? 0.90 : 0.65)
+        property color tintBottom: ColorUtils.transparentize(m3colors.m3surfaceContainerLowest, isDark ? 0.80 : 0.92)
         property color rimPrimary: ColorUtils.transparentize("#ffffff", isDark ? 0.22 : 0.08)
         property color rimSecondary: ColorUtils.transparentize(ColorUtils.mix("#7dd3fc", m3colors.m3primary, 0.45), isDark ? 0.48 : 0.38)
         property color rimCounter: ColorUtils.transparentize(ColorUtils.mix("#f0abfc", m3colors.m3tertiary, 0.45), isDark ? 0.58 : 0.48)
-        property color innerGlow: ColorUtils.transparentize("#ffffff", isDark ? 0.72 : 0.45)
+        property color innerGlow: ColorUtils.transparentize("#ffffff", isDark ? 0.74 : 0.48)
         property color shadow: ColorUtils.transparentize("#000000", isDark ? 0.52 : 0.76)
-        property color pillFill: ColorUtils.transparentize("#ffffff", isDark ? 0.87 : 0.46)
-        property color pillFillHover: ColorUtils.transparentize("#ffffff", isDark ? 0.79 : 0.30)
+        property color pillFill: ColorUtils.transparentize("#ffffff", isDark ? 0.90 : 0.56)
+        property color pillFillHover: ColorUtils.transparentize("#ffffff", isDark ? 0.82 : 0.40)
         property color pillFillActive: ColorUtils.transparentize(m3colors.m3primary, isDark ? 0.20 : 0.14)
         property color pillFillActiveHover: ColorUtils.transparentize(m3colors.m3primary, isDark ? 0.10 : 0.06)
-        property color pillBorder: ColorUtils.transparentize("#ffffff", isDark ? 0.68 : 0.25)
+        property color pillBorder: ColorUtils.transparentize("#ffffff", isDark ? 0.72 : 0.30)
         property color pillBorderActive: ColorUtils.transparentize("#ffffff", isDark ? 0.36 : 0.12)
-        property color sliderTrack: ColorUtils.transparentize(isDark ? "#ffffff" : "#0f172a", isDark ? 0.82 : 0.84)
+        property color sliderTrack: ColorUtils.transparentize(isDark ? "#ffffff" : "#0f172a", isDark ? 0.86 : 0.86)
         property color sliderFill: m3colors.m3primary
         property int panelRadius: 30
         property int cardRadius: 22
@@ -349,9 +349,9 @@ Singleton {
             bezel: 0.35,
             curvature: 4.0,
             ior: 1.5,
-            chroma: 0.16,
-            blur: 2.0,
-            specular: 0.78,
+            chroma: 0.18,
+            blur: 1.0,
+            specular: 0.85,
             specularWidth: 2.0,
             lightAngle: -120.0
         })
