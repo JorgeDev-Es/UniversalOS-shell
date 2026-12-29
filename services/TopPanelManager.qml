@@ -1,0 +1,303 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import qs
+import qs.services
+import qs.modules.common
+import qs.modules.common.widgets
+
+/**
+ * Unified coordinator for all floating panels anchored under the top bar
+ * ("center" for media/shelf/record, "control" for Super+N control center,
+ * and any future top-bar floating menus).
+ *
+ * Guarantees:
+ *   - Mutual exclusion: at most one floating panel (or GlobalMenu dropdown) is open at a time.
+ *   - Consistent hover UX: 300ms dwell to open, seamless glide across the gap, 140ms leave to close.
+ *   - Pinning: clicking a trigger or pressing a hotkey pins the panel open until dismissed (click away, Esc, or toggle).
+ *   - Hover-opened panels never take keyboard focus or GlobalFocusGrab; pinned panels do.
+ */
+Singleton {
+    id: root
+
+    // Currently open panel id ("" = none, "center", "control", or future ids)
+    property string activePanel: ""
+    property ShellScreen activeScreen: null
+    property bool pinned: false
+    property bool keyboard: false
+
+    // Center-panel sub-state (home | shelf | record)
+    property string centerView: "home"
+    property string recordMode: "choose"
+    property bool recordActed: false
+    property bool centerDraggingOut: false
+
+    // Hover tracking
+    property string hoveredTrigger: ""
+    property ShellScreen hoveredTriggerScreen: null
+    property string hoveredPanel: ""
+    // Anchor X (centre of trigger in screen coordinates) for custom-aligned panels like "media"
+    property real mediaAnchorX: 0
+    // Live hover state of the morphing top-bar/panel container itself (always true while pointer is inside it)
+    property bool morphContainerHovered: false
+
+    onMorphContainerHoveredChanged: {
+        if (root.morphContainerHovered) {
+            hoverCloseTimer.stop();
+        } else if (root.isOpen && !root.pinned && root.hoveredTrigger.length === 0) {
+            hoverCloseTimer.restart();
+        }
+    }
+
+    readonly property bool isOpen: root.activePanel.length > 0
+    readonly property bool hoverSuppressed: GlobalStates.screenLocked
+        || GlobalStates.sessionOpen
+        || GlobalStates.gridOver
+        || GlobalMenu.isOpen
+        || GlobalMenu.barFocused
+        || IslandController.recording
+        || IslandController.recordArming
+        || WindowBand.dragAddress !== ""
+
+    function resolveScreen(screen) {
+        if (screen)
+            return screen;
+        const focused = Hyprland.focusedMonitor?.name ?? "";
+        if (focused.length > 0) {
+            const match = Quickshell.screens.find(s => s.name === focused);
+            if (match)
+                return match;
+        }
+        return Quickshell.screens[0] ?? null;
+    }
+
+    function open(panelId, screen, pin, withKeyboard) {
+        if (!panelId || GlobalStates.screenLocked)
+            return;
+        hoverOpenTimer.stop();
+        hoverCloseTimer.stop();
+        GlobalMenu.close();
+
+        const targetScreen = root.resolveScreen(screen);
+        const switching = root.activePanel !== panelId;
+        root.activeScreen = targetScreen;
+        root.pinned = Boolean(pin);
+        root.keyboard = Boolean(withKeyboard);
+        root.activePanel = panelId;
+
+        if (panelId === "control") {
+            if (!GlobalStates.sidebarRightOpen)
+                GlobalStates.sidebarRightOpen = true;
+        } else if (GlobalStates.sidebarRightOpen) {
+            GlobalStates.sidebarRightOpen = false;
+        }
+
+        if (panelId === "notifications") {
+            if (!GlobalStates.notificationCenterOpen)
+                GlobalStates.notificationCenterOpen = true;
+        } else if (GlobalStates.notificationCenterOpen) {
+            GlobalStates.notificationCenterOpen = false;
+        }
+
+        if (panelId === "center" && switching && root.centerView !== "record") {
+            root.centerView = DropShelf.items.length > 0 ? "shelf" : "home";
+            IslandController.snapshotRows(true, root.centerView === "shelf");
+        }
+    }
+
+    function openCenter(view, screen, pin, withKeyboard) {
+        root.centerView = view || (DropShelf.items.length > 0 ? "shelf" : "home");
+        if (root.centerView !== "record")
+            IslandController.snapshotRows(root.centerView !== "shelf", root.centerView === "shelf");
+        root.open("center", screen, pin, withKeyboard);
+    }
+
+    function toggle(panelId, screen, withKeyboard) {
+        if (root.activePanel === panelId && root.pinned) {
+            root.close();
+            return;
+        }
+        root.open(panelId, screen, true, withKeyboard);
+    }
+
+    function close() {
+        hoverOpenTimer.stop();
+        hoverCloseTimer.stop();
+        if (root.activePanel === "center" && root.centerView === "record" && root.recordMode === "saved" && !root.recordActed) {
+            const dir = Persistent.states.record.file.replace(/\/[^\/]*$/, "").replace(/^.*\//, "");
+            IslandController.request("recordSaved", { "text": `Recording saved · in ${dir}`, "icon": "movie" }, 60);
+        }
+        root.activePanel = "";
+        root.pinned = false;
+        root.keyboard = false;
+        IslandController.keyboard = false;
+        if (GlobalStates.sidebarRightOpen)
+            GlobalStates.sidebarRightOpen = false;
+        if (GlobalStates.notificationCenterOpen)
+            GlobalStates.notificationCenterOpen = false;
+    }
+
+    function foldIfHover() {
+        if (root.pinned || root.centerDraggingOut)
+            return;
+        if (root.activePanel === "center" && root.centerView === "record" && root.recordMode === "choose")
+            return;
+        if (root.morphContainerHovered || root.hoveredTrigger === root.activePanel || root.hoveredPanel === root.activePanel)
+            return;
+        // If pointer already moved onto another bar trigger, let hoverOpenTimer switch cleanly
+        if (root.hoveredTrigger.length > 0 && hoverOpenTimer.running)
+            return;
+        root.close();
+    }
+
+    function setTriggerHovered(panelId, hovered, screen) {
+        if (hovered) {
+            root.hoveredTrigger = panelId;
+            root.hoveredTriggerScreen = screen;
+            hoverCloseTimer.stop();
+            if (root.activePanel === panelId) {
+                hoverOpenTimer.stop();
+                return;
+            }
+            if (!Config.options.island.hoverExpand || root.hoverSuppressed)
+                return;
+            if (root.activePanel.length > 0 && root.pinned)
+                return;
+            hoverOpenTimer.interval = root.activePanel.length > 0 ? 120 : 300;
+            hoverOpenTimer.restart();
+        } else {
+            if (root.hoveredTrigger === panelId) {
+                root.hoveredTrigger = "";
+                hoverOpenTimer.stop();
+            }
+            if (root.activePanel === panelId && !root.pinned && !root.morphContainerHovered && root.hoveredPanel !== panelId && root.hoveredTrigger.length === 0)
+                hoverCloseTimer.restart();
+        }
+    }
+
+    function setPanelHovered(panelId, hovered) {
+        if (hovered) {
+            root.hoveredPanel = panelId;
+            hoverCloseTimer.stop();
+        } else {
+            if (root.hoveredPanel === panelId)
+                root.hoveredPanel = "";
+            if (root.activePanel === panelId && !root.pinned && root.hoveredTrigger !== panelId)
+                hoverCloseTimer.restart();
+        }
+    }
+
+    onCenterDraggingOutChanged: {
+        if (!root.centerDraggingOut && root.activePanel === "center" && !root.pinned && root.hoveredPanel !== "center" && root.hoveredTrigger !== "center")
+            hoverCloseTimer.restart();
+    }
+
+    Timer {
+        id: hoverOpenTimer
+        interval: 300
+        repeat: false
+        onTriggered: {
+            if (root.hoveredTrigger.length === 0 || root.hoverSuppressed)
+                return;
+            if (root.hoveredTrigger === "center")
+                root.openCenter("", root.hoveredTriggerScreen, false, false);
+            else
+                root.open(root.hoveredTrigger, root.hoveredTriggerScreen, false, false);
+        }
+    }
+
+    Timer {
+        id: hoverCloseTimer
+        interval: 140
+        repeat: false
+        onTriggered: root.foldIfHover()
+    }
+
+    // Mutual exclusion with GlobalMenu & screen lock
+    Connections {
+        target: GlobalMenu
+        function onIsOpenChanged() {
+            if (GlobalMenu.isOpen && root.isOpen)
+                root.close();
+        }
+        function onBarFocusedChanged() {
+            if (GlobalMenu.barFocused && root.isOpen)
+                root.close();
+        }
+    }
+
+    Connections {
+        target: GlobalStates
+        function onScreenLockedChanged() {
+            if (GlobalStates.screenLocked)
+                root.close();
+        }
+        function onSidebarRightOpenChanged() {
+            if (!IslandController.enabled)
+                return;
+            if (GlobalStates.sidebarRightOpen) {
+                if (root.activePanel !== "control")
+                    root.open("control", null, true, false);
+            } else if (root.activePanel === "control") {
+                root.close();
+            }
+        }
+        function onNotificationCenterOpenChanged() {
+            if (!IslandController.enabled)
+                return;
+            if (GlobalStates.notificationCenterOpen) {
+                if (root.activePanel !== "notifications")
+                    root.open("notifications", null, true, false);
+            } else if (root.activePanel === "notifications") {
+                root.close();
+            }
+        }
+        function onDropShelfOpenChanged() {
+            if (!GlobalStates.dropShelfOpen)
+                return;
+            GlobalStates.dropShelfOpen = false;
+            root.openCenter("shelf", null, true, false);
+        }
+    }
+
+    // IslandController commands (Super + M, Super + Shift + R, Escape, IPC)
+    Connections {
+        target: IslandController
+        function onOpenRequested() {
+            const screen = Quickshell.screens.find(s => s.name === IslandController.keyboardScreen) ?? null;
+            root.openCenter("", screen, true, IslandController.keyboard);
+        }
+        function onCloseRequested() {
+            if (root.activePanel === "center")
+                root.close();
+        }
+        function onFoldRequested() {
+            root.foldIfHover();
+        }
+        function onCollapseExpansion() {
+            if (root.isOpen)
+                root.close();
+        }
+        function onRecordRequested() {
+            const screen = Quickshell.screens.find(s => s.name === IslandController.keyboardScreen) ?? null;
+            if (root.activePanel === "center" && root.centerView === "record" && root.recordMode === "choose") {
+                root.close();
+                return;
+            }
+            root.recordMode = "choose";
+            root.openCenter("record", screen, true, true);
+        }
+        function onRecordSaved() {
+            if (root.isOpen) {
+                IslandController.request("recordSaved", { "text": "Recording saved", "icon": "movie" }, 60);
+                return;
+            }
+            root.recordActed = false;
+            root.recordMode = "saved";
+            root.openCenter("record", null, true, false);
+        }
+    }
+}

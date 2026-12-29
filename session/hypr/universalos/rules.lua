@@ -34,6 +34,7 @@ local frost_ignore_alpha = 0.06
 -- GLES 3.2 refraction directly on Hyprland's live framebuffer. Disable compositor blur on them
 -- to prevent smeared shadow blocks and double-blur.
 hl.layer_rule({ match = { namespace = "quickshell:island" },            blur = false })
+hl.layer_rule({ match = { namespace = "quickshell:appMenu" },           blur = false, no_anim = true })
 -- no_anim: these three draw their own edge reveal (caelestia's model, see
 -- shell-fusion-motion-plan.md). Left on layersIn they would get Hyprland's popin on
 -- top of the shell's slide. The island keeps riding layersIn.

@@ -609,6 +609,7 @@ Singleton {
 
             property JsonObject island: JsonObject {
                 property bool enable: true
+                property bool globalMenu: true
                 // The island replaces the clock, not the bar: the tray, workspaces, window title
                 // and power button still live there. Set true to run the island alone.
                 property bool hideBar: true

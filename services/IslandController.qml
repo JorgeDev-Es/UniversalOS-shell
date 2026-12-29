@@ -412,8 +412,8 @@ Singleton {
             return { "w": 560, "h": (root.mediaPresent ? 150 : ((root.openRowsHeight > 0 && !root.textDragOver) ? 12 : 72)) + (root.focusRunning ? 36 : 0) + root.openRowsHeight, "r": lg ? 30 : 24, "f": lg ? 0 : 6 };
         // an app not answering: the prompt drops out of the notch (Activity v7 mock, state 09)
         if (name === "notAnswering")
-            return { "w": 520, "h": 34, "r": lg ? 26 : 24, "f": lg ? 0 : 6 };
-        return { "w": root.centreWidth + 2 * root.wingFor(name), "h": 34, "r": lg ? 17 : 14, "f": lg ? 0 : 6 };
+            return { "w": 520, "h": 38, "r": lg ? 26 : 24, "f": lg ? 0 : 6 };
+        return { "w": root.centreWidth + 2 * root.wingFor(name), "h": 38, "r": lg ? 19 : 15, "f": lg ? 0 : 6 };
     }
 
     // ------------------------------------------------------------------ colour

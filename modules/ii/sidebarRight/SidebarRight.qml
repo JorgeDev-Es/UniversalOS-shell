@@ -1,250 +1,61 @@
 import qs
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import QtQuick
-import Quickshell.Io
 import Quickshell
-import Quickshell.Wayland
-import Quickshell.Hyprland
-import UniversalOS.Kit
+import Quickshell.Io
 
+/**
+ * Control Center shortcuts & IPC (Super + N).
+ * The visual surface is rendered directly inside the unified morphing top bar
+ * (IslandContent.qml -> panel "control"), so the top bar transforms smoothly into
+ * the top-right Control Center with live Liquid Glass refraction.
+ */
 Scope {
     id: root
-    // The window hugs the content's measure: seven action-height cells (the secondary row)
-    // with their gaps, plus the body's two paddings. Update together with the content's
-    // own paddings (SidebarRightContent's sidebarPadding) and togglesWidth.
-    property int sidebarWidth: Kit.tokens.height.action * 7 + Kit.tokens.space.s * 6 + Kit.tokens.space.l * 2
-    readonly property bool centerOnly: Config.options.bar.layouts.leftLayout.length === 0 && Config.options.bar.layouts.rightLayout.length === 0 && !Config.options.bar.vertical
 
-    PanelWindow {
-        id: panelWindow
+    IpcHandler {
+        target: "sidebarRight"
 
-        readonly property bool animatedEntrance: WM.compositor !== "hyprland"
-        property bool reallyVisible: false
-        // Keeping the panel built waits until the shell has settled, so building it does not
-        // block the first bar frames.
-        property bool settled: false
-        Timer {
-            interval: 5000
-            running: true
-            onTriggered: panelWindow.settled = true
-        }
-        visible: reallyVisible
-        // The monitor in use when the panel was opened; fixed until the next open so a
-        // focus change does not carry the open panel to another screen.
-        property var openScreen: null
-        screen: openScreen
-
-        Component.onCompleted: reallyVisible = GlobalStates.sidebarRightOpen
-
-        Connections {
-            target: GlobalStates
-            function onSidebarRightOpenChanged() {
-                if (GlobalStates.sidebarRightOpen) {
-                    panelWindow.openScreen = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? null;
-                    closeAnimTimer.stop();
-                    panelWindow.reallyVisible = true;
-                } else {
-                    // The shell owns the exit slide on every compositor now (Hyprland's
-                    // layer animation is off for this namespace), so always let it finish.
-                    closeAnimTimer.restart();
-                }
-            }
+        function toggle(): void {
+            TopPanelManager.toggle("control", null, false);
         }
 
-        Timer {
-            id: closeAnimTimer
-            // Matches Anim.Standard's own duration (the normal one); a little extra
-            // would only keep the window a moment later, never empty the mask.
-            interval: Appearance.animationCurves.normalDuration
-            onTriggered: panelWindow.reallyVisible = false
-        }
-
-        function hide() {
-            GlobalStates.sidebarRightOpen = false;
-        }
-
-        onVisibleChanged: {
-            if (visible) {
-                GlobalFocusGrab.addDismissable(panelWindow);
-            } else {
-                GlobalFocusGrab.removeDismissable(panelWindow);
-            }
-        }
-
-        readonly property var monitorData: HyprlandData.monitors.find(m => m.name === panelWindow.screen?.name)
-
-        Connections {
-            target: GlobalFocusGrab
-            function onDismissed() {
-                panelWindow.hide();
-            }
-        }
-
-        exclusiveZone: 0
-        // Bottom-right corner, sized to its content (see SidebarRightContent.qml). The window
-        // is the body plus one cove on the left and one above (DockedRect corner mode).
-        readonly property int cove: 12
-        implicitWidth: sidebarWidth + (Appearance.liquidGlass.enabled ? 40 : cove)
-        // What the panel may never exceed: the screen minus the notch's reserved height. Past it the panel scrolls
-        // its own content (SidebarRightContent.qml), because anything above the window's top
-        // edge is outside the layer surface, where nothing is drawn and nothing is clickable.
-        readonly property real panelMaxHeight: (screen?.height ?? 1080)
-            - Config.options.island.reservedHeight - cove
-        // Constant, like the notch's window: a layer surface cannot animate a resize, so the
-        // window is as tall as the panel can ever get and the panel animates inside it. The
-        // mask keeps the empty part click-through.
-        implicitHeight: panelMaxHeight + cove
-        // The click area is the part of the panel still inside the window. It is its own item
-        // because a slide is a transform on entranceWrapper, and the mask must never leave the
-        // surface.
-        mask: Region {
-            item: maskBox
-        }
-        WlrLayershell.namespace: "quickshell:sidebarRight"
-        WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-        color: "transparent"
-
-        anchors {
-            right: true
-            bottom: true
-        }
-
-        Item {
-            anchors.fill: parent
-
-            MouseArea {
-                id: outsideClickArea
-                anchors.fill: parent
-                enabled: panelWindow.animatedEntrance
-                visible: panelWindow.animatedEntrance
-                onClicked: panelWindow.hide()
-            }
-
-            Item {
-                id: maskBox
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: Math.max(0, Math.min(entranceWrapper.contentHeight * (1 - entranceWrapper.offsetScale), parent.height))
-            }
-
-            Item {
-                id: entranceWrapper
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                clip: entranceWrapper.offsetScale > 0.001
-
-                readonly property bool open: GlobalStates.sidebarRightOpen
-                readonly property real contentHeight: (sidebarContentLoader.item?.implicitHeight ?? 0) + panelWindow.cove
-                // The palette's motion, turned to this edge: the whole panel rises out of the
-                // bottom edge as one piece (caelestia launcher Wrapper.qml). A standard
-                // curve, not the overshooting spatial one: a docked silhouette that
-                // overshoots lifts off the edge it docks into, and the small panel made
-                // that gap unmistakable (2026-10-25, prototype feedback). No fade: Hyprland
-                // blurs only pixels above ignore_alpha, so a fading panel would pop its
-                // blur in mid-way.
-                property real offsetScale: open ? 0 : 1
-                height: contentHeight
-                transform: Translate { y: entranceWrapper.contentHeight * entranceWrapper.offsetScale }
-
-                Behavior on offsetScale {
-                    Anim {
-                        type: Anim.Standard
-                    }
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: (mouse) => { mouse.accepted = true }
-                    z: -1
-                }
-
-                Loader {
-                    id: sidebarContentLoader
-                    // The body sits flush in the corner; the cove to its left and the cove
-                    // above it are drawn by the DockedRect inside SidebarRightContent.qml.
-                    // In iOS 27 Liquid Glass mode, the panel floats 12px inside the screen edges.
-                    active: panelWindow.reallyVisible || (panelWindow.settled && Config?.options.sidebar.keepRightSidebarLoaded)
-                    anchors {
-                        left: parent.left
-                        right: parent.right
-                        bottom: parent.bottom
-                        leftMargin: Appearance.liquidGlass.enabled ? 24 : panelWindow.cove
-                        rightMargin: Appearance.liquidGlass.enabled ? 16 : 0
-                        bottomMargin: Appearance.liquidGlass.enabled ? 18 : 0
-                    }
-                    // No Behavior here: the content animates its own height (the date/calendar
-                    // group on the standard curve), and the panel follows it frame by frame. A
-                    // second animation on top made the panel overshoot and come back.
-                    height: item?.implicitHeight ?? 0
-
-                    focus: GlobalStates.sidebarRightOpen
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Escape) {
-                            panelWindow.hide();
-                        }
-                    }
-
-                    sourceComponent: SidebarRightContent {
-                        maxHeight: panelWindow.panelMaxHeight
-                        compositorEnabled: panelWindow.visible && entranceWrapper.offsetScale < 0.995
-                        compositorMonitor: panelWindow.screen?.name ?? ""
-                        screenRightEdge: (panelWindow.monitorData?.x ?? 0) + (panelWindow.screen?.width ?? 1920) - (Appearance.liquidGlass.enabled ? 16 : 0)
-                        screenBottomEdge: (panelWindow.monitorData?.y ?? 0) + (panelWindow.screen?.height ?? 1200) - (Appearance.liquidGlass.enabled ? 18 : 0)
-                        slideOffsetY: entranceWrapper.contentHeight * entranceWrapper.offsetScale
-                    }
-                }
-            }
-        }
-
-        IpcHandler {
-            target: "sidebarRight"
-
-            function toggle(): void {
-                GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
-            }
-
-            function close(): void {
+        function close(): void {
+            if (TopPanelManager.activePanel === "control")
+                TopPanelManager.close();
+            else
                 GlobalStates.sidebarRightOpen = false;
-            }
-
-            function open(): void {
-                GlobalStates.sidebarRightOpen = true;
-            }
-
-            // the panel on its sound section
-            function openSound(): void {
-                GlobalStates.sidebarRightSection = "showAudioOutputDialog";
-                GlobalStates.sidebarRightOpen = true;
-            }
         }
 
-        CompositorGlobalShortcut {
-            name: "sidebarRightToggle"
-            description: "Toggles right sidebar on press"
-
-            onPressed: {
-                GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
-            }
+        function open(): void {
+            TopPanelManager.open("control", null, true, false);
         }
-        CompositorGlobalShortcut {
-            name: "sidebarRightOpen"
-            description: "Opens right sidebar on press"
 
-            onPressed: {
-                GlobalStates.sidebarRightOpen = true;
-            }
+        function openSound(): void {
+            GlobalStates.sidebarRightSection = "showAudioOutputDialog";
+            TopPanelManager.open("control", null, true, false);
         }
-        CompositorGlobalShortcut {
-            name: "sidebarRightClose"
-            description: "Closes right sidebar on press"
+    }
 
-            onPressed: {
+    CompositorGlobalShortcut {
+        name: "sidebarRightToggle"
+        description: "Toggles right sidebar on press"
+        onPressed: TopPanelManager.toggle("control", null, false)
+    }
+    CompositorGlobalShortcut {
+        name: "sidebarRightOpen"
+        description: "Opens right sidebar on press"
+        onPressed: TopPanelManager.open("control", null, true, false)
+    }
+    CompositorGlobalShortcut {
+        name: "sidebarRightClose"
+        description: "Closes right sidebar on press"
+        onPressed: {
+            if (TopPanelManager.activePanel === "control")
+                TopPanelManager.close();
+            else
                 GlobalStates.sidebarRightOpen = false;
-            }
         }
     }
 }

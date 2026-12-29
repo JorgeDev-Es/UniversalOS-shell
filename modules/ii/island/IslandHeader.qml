@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import Quickshell
+import Quickshell.Widgets
 import qs
 import qs.services
 import qs.modules.common
@@ -21,13 +22,14 @@ Item {
     // "idle", "open", "recordSheet" (the recording's choice or card), or a peek name.
     property string notchState: "idle"
     property string loadedState: "idle"
+    property ShellScreen screenData: null
     readonly property real wing: IslandController.wingFor(root.loadedState)
     readonly property string glyph: IslandController.ambientGlyph
     readonly property bool isDot: root.glyph === "circle"
     // a peek shows its point: the time and the status glyph step back to meta
     readonly property bool pointShown: !["idle", "open", "notAnswering", "recordSheet"].includes(root.loadedState)
 
-    implicitHeight: 34
+    implicitHeight: 38
 
     // At rest the wings still change - music starts, a timer runs -
     // while notchState stays "idle". Those are a state change as far as the header is concerned,
@@ -76,20 +78,185 @@ Item {
         }
     }
 
+    // ---------------------------------------------------------------- centre trigger
+    // Covers ONLY the centre clock. Hovering (300ms) or clicking opens the "center" panel
+    // (Super + M: shelf, recents, recording). Music is now its own independent group beside it.
+    Item {
+        id: centerTrigger
+        readonly property bool isActive: TopPanelManager.activePanel === "center"
+        x: centre.x - 10
+        width: centre.width + 20
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        visible: !GlobalStates.gridOver
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: 5
+            anchors.bottomMargin: 5
+            radius: 10
+            color: centerTrigger.isActive
+                ? ColorUtils.transparentize(Tacit.inkMain, 0.86)
+                : (centerTriggerHover.hovered && root.loadedState === "idle"
+                    ? ColorUtils.transparentize(Tacit.inkMain, 0.92)
+                    : "transparent")
+            Behavior on color { ColorAnimation { duration: 110 } }
+        }
+
+        HoverHandler {
+            id: centerTriggerHover
+            onHoveredChanged: {
+                IslandController.notchHovered = hovered;
+                if (root.loadedState === "idle" && !centre.live)
+                    TopPanelManager.setTriggerHovered("center", hovered, root.screenData);
+            }
+        }
+        Component.onDestruction: {
+            if (centerTriggerHover.hovered)
+                TopPanelManager.setTriggerHovered("center", false, root.screenData);
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: !centre.live && root.loadedState === "idle"
+            cursorShape: Qt.PointingHandCursor
+            onClicked: TopPanelManager.toggle("center", root.screenData, false)
+        }
+    }
+
+    // ---------------------------------------------------------------- independent music group
+    // Sits to the right of the centre clock, completely separate from centerTrigger.
+    // Shows album art + track title + spectrum; hovering (300ms) or clicking opens the "media" playback menu.
+    Item {
+        id: mediaTrigger
+        readonly property bool isActive: TopPanelManager.activePanel === "media"
+        readonly property bool shown: !GlobalStates.gridOver && root.loadedState === "idle" && IslandController.mediaPresent
+        readonly property string trackTitle: MprisController.activePlayer?.trackTitle || ""
+        readonly property real maxAvailableW: Math.max(0, rightCluster.x - (centerTrigger.x + centerTrigger.width + 16) - (root.loadedIdleSub.includes("t") ? 72 : 8))
+        readonly property real maxPillW: Math.min(250, mediaTrigger.maxAvailableW)
+        readonly property real titleMaxW: Math.max(40, mediaTrigger.maxPillW - mediaPillArt.width - (mediaPillSpec.visible ? mediaPillSpec.width + 7 : 0) - 25)
+        readonly property real titleW: mediaTrigger.trackTitle.length > 0 ? Math.min(mediaPillTitle.implicitWidth, mediaTrigger.titleMaxW) : 0
+
+        visible: mediaTrigger.shown && mediaTrigger.maxAvailableW > 40
+        anchors.left: centerTrigger.right
+        anchors.leftMargin: 8
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: Math.min(mediaPillArt.width + (mediaTrigger.titleW > 0 ? mediaTrigger.titleW + 7 : 0) + (mediaPillSpec.visible ? mediaPillSpec.width + 7 : 0) + 18, mediaTrigger.maxPillW)
+
+        function syncAnchor() {
+            // Only snapshot resting screen X while no panel is open; updating during a morph
+            // would feed back into IslandContent's animated x/width and break the animation.
+            if (TopPanelManager.isOpen)
+                return;
+            const pt = mediaTrigger.mapToItem(null, mediaTrigger.width / 2, 0);
+            TopPanelManager.mediaAnchorX = pt.x;
+        }
+        Component.onCompleted: Qt.callLater(syncAnchor)
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: 5
+            anchors.bottomMargin: 5
+            radius: 10
+            color: mediaTrigger.isActive
+                ? ColorUtils.transparentize(Tacit.inkMain, 0.86)
+                : (mediaTriggerHover.hovered
+                    ? ColorUtils.transparentize(Tacit.inkMain, 0.92)
+                    : "transparent")
+            Behavior on color { ColorAnimation { duration: 110 } }
+        }
+
+        HoverHandler {
+            id: mediaTriggerHover
+            onHoveredChanged: {
+                if (hovered && !TopPanelManager.isOpen)
+                    mediaTrigger.syncAnchor();
+                TopPanelManager.setTriggerHovered("media", hovered, root.screenData);
+            }
+        }
+        Component.onDestruction: {
+            if (mediaTriggerHover.hovered)
+                TopPanelManager.setTriggerHovered("media", false, root.screenData);
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: event => {
+                if (event.button === Qt.MiddleButton) {
+                    MprisController.togglePlaying();
+                    return;
+                }
+                if (!TopPanelManager.isOpen)
+                    mediaTrigger.syncAnchor();
+                TopPanelManager.toggle("media", root.screenData, false);
+            }
+        }
+
+        Row {
+            id: mediaPillRow
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 9
+            anchors.right: parent.right
+            anchors.rightMargin: 9
+            spacing: 7
+
+            StripArt {
+                id: mediaPillArt
+                anchors.verticalCenter: parent.verticalCenter
+                source: MprisController.activePlayer?.trackArtUrl ?? ""
+                opacity: MprisController.isPlaying ? 1 : 0.55
+                Behavior on opacity {
+                    Anim { type: Anim.DefaultEffects }
+                }
+            }
+
+            StyledText {
+                id: mediaPillTitle
+                anchors.verticalCenter: parent.verticalCenter
+                visible: mediaTrigger.trackTitle.length > 0
+                width: mediaTrigger.titleW
+                text: mediaTrigger.trackTitle
+                font.family: Appearance.font.family.main
+                font.pixelSize: 13
+                font.weight: Font.Medium
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                color: MprisController.isPlaying ? Tacit.inkMain : Tacit.inkSec
+            }
+
+            Visualizer {
+                id: mediaPillSpec
+                visible: MprisController.isPlaying
+                anchors.verticalCenter: parent.verticalCenter
+                vertical: false
+                isMaterial: false
+                barCount: 4
+                dotSize: 2
+                dotSpacing: 2
+                maxVisualizerValue: 1000
+                maxBarHeight: 13
+                implicitWidth: barCount * (dotSize + dotSpacing)
+                implicitHeight: 14
+                layer.enabled: true
+                layer.effect: ColorOverlay {
+                    color: Tacit.inkMeta
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- centre
-    // The time alone at the notch's exact middle (the owner, 2026-10-15: centred as a pair with the status glyph it sat
-    // 14 px off, and with the glyph hanging beside it the pair read right-heavy); the status glyph sits at the right edge.
-    // While a screen recording runs, its time takes the clock's place: the red dot, the time, and Stop under the hand
-    // (mock ~/dev/tacit-site/mocks/record/); a click on the notch at rest, or on the time, stops it (liveArea below).
-    // The hand is the notch's own hover (IslandController.notchHovered), which also widens the notch for the word, so
-    // at rest the time keeps the middle.
+    // The clock stays in the exact centre; screen recording's timer takes its place while recording.
     Item {
         id: centre
         readonly property bool live: IslandController.recording
         x: Math.round((root.width - width) / 2)
         width: centre.live ? liveRow.width : clockFace.width
         height: parent.height
-        // under the workspace sheet, which draws this same centre in the same place
         visible: !GlobalStates.gridOver
 
         StripClock {
@@ -191,55 +358,172 @@ Item {
     }
     readonly property color recordRed: "#e8705e"
 
-    // Status slot: recording, mic, dnd, charging, timer, unread - in that order. At the right edge, the right side
-    // ending 8 px before it; in the open sheet's header (and the address bar's, the sign-in's) that edge is the battery's
-    // or the way back's, so the mark steps aside there.
-    Loader {
-        id: statusSlot
+    // Separate top-right Notification button (to the right of the battery group).
+    // Hovering (300ms) or clicking morphs the top bar into the Notification Center.
+    Item {
+        id: notifButton
+        readonly property bool isActive: TopPanelManager.activePanel === "notifications"
+        readonly property bool hasUnread: Notifications.unread > 0
         anchors.right: parent.right
-        anchors.rightMargin: 12
-        anchors.verticalCenter: parent.verticalCenter
-        active: root.glyph !== ""
-        visible: active && !GlobalStates.gridOver && !["open", "recordSheet"].includes(root.loadedState)
+        anchors.rightMargin: 6
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: 30
+        visible: !GlobalStates.gridOver
 
-        sourceComponent: MaterialSymbol {
-            id: statusGlyph
-            text: root.glyph
-            fill: root.isDot ? 1 : 0
-            iconSize: root.isDot ? 8 : 18
-            // the inks (2026-10-15): the sand dot for an agent at work (light means AI at work, nothing else), the main
-            // ink for what asks for attention (meta while a peek shows its point), meta for the passive ones
-            color: root.isDot ? Appearance.colors.colPrimary : statusGlyph.attention && !root.pointShown ? Tacit.inkMain : Tacit.inkMeta
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: 5
+            anchors.bottomMargin: 5
+            radius: 10
+            color: notifButton.isActive
+                ? ColorUtils.transparentize(Tacit.inkMain, 0.86)
+                : (notifBtnHover.hovered
+                    ? ColorUtils.transparentize(Tacit.inkMain, 0.92)
+                    : "transparent")
+            Behavior on color { ColorAnimation { duration: 110 } }
+        }
 
-            // Breathing: the glyph only, never the container - and only the glyphs that
-            // ask for attention. Passive ones (night light, shelf, caffeine) stay still.
-            // Three breaths when such a state starts or changes, then a steady glyph: an
-            // endless animation repaints the notch every frame and the screen never rests.
-            readonly property bool attention: ["fiber_manual_record", "mic", "battery_alert", "circle", "progress_activity", "back_hand", "rate_review"].includes(root.glyph)
-            // a change during a breath joins it rather than restarting it (no jump)
-            function breathe() {
-                if (attention && !breath.running)
-                    breath.start();
-            }
-            onAttentionChanged: attention ? breathe() : breath.stop()
-            Connections {
-                target: root
-                function onGlyphChanged() { statusGlyph.breathe(); }
-            }
-            Component.onCompleted: breathe()
-            SequentialAnimation {
-                id: breath
-                loops: 3
-                // stopped mid-breath, it still finishes the breath and ends at rest; each half
-                // starts where the glyph is, so a breath that starts again never jumps
-                alwaysRunToEnd: true
-                ParallelAnimation {
-                    NumberAnimation { target: statusGlyph; property: "opacity"; to: 0.55; duration: 2600; easing.type: Easing.InOutSine }
-                    NumberAnimation { target: statusGlyph; property: "scale"; to: 1.035; duration: 2600; easing.type: Easing.InOutSine }
+        HoverHandler {
+            id: notifBtnHover
+            onHoveredChanged: TopPanelManager.setTriggerHovered("notifications", hovered, root.screenData)
+        }
+        Component.onDestruction: {
+            if (notifBtnHover.hovered)
+                TopPanelManager.setTriggerHovered("notifications", false, root.screenData);
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: TopPanelManager.toggle("notifications", root.screenData, false)
+        }
+
+        MaterialSymbol {
+            anchors.centerIn: parent
+            text: Notifications.silent ? "notifications_paused" : "notifications"
+            iconSize: 17
+            color: (notifButton.isActive || notifBtnHover.hovered || notifButton.hasUnread)
+                ? Tacit.inkMain
+                : Tacit.inkMeta
+        }
+
+        Rectangle {
+            visible: notifButton.hasUnread && !Notifications.silent
+            width: 6
+            height: 6
+            radius: 3
+            anchors.top: parent.top
+            anchors.topMargin: 8
+            anchors.right: parent.right
+            anchors.rightMargin: 5
+            color: Appearance.colors.colPrimary
+        }
+    }
+
+    // Permanent top-right battery/status group (separate from the notifications button).
+    // Hovering (300ms) or clicking opens the "control" TopFloatingPanel (Super + N) at top-right.
+    Item {
+        id: rightCluster
+        readonly property bool isActive: TopPanelManager.activePanel === "control"
+        anchors.right: notifButton.left
+        anchors.rightMargin: 6
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: rightClusterRow.implicitWidth + 20
+        visible: !GlobalStates.gridOver
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: 5
+            anchors.bottomMargin: 5
+            radius: 10
+            color: rightCluster.isActive
+                ? ColorUtils.transparentize(Tacit.inkMain, 0.86)
+                : (rightClusterHover.hovered
+                    ? ColorUtils.transparentize(Tacit.inkMain, 0.92)
+                    : "transparent")
+            Behavior on color { ColorAnimation { duration: 110 } }
+        }
+
+        HoverHandler {
+            id: rightClusterHover
+            onHoveredChanged: TopPanelManager.setTriggerHovered("control", hovered, root.screenData)
+        }
+        Component.onDestruction: {
+            if (rightClusterHover.hovered)
+                TopPanelManager.setTriggerHovered("control", false, root.screenData);
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: TopPanelManager.toggle("control", root.screenData, false)
+        }
+
+        Row {
+            id: rightClusterRow
+            anchors.centerIn: parent
+            spacing: 10
+
+            Loader {
+                id: statusSlot
+                anchors.verticalCenter: parent.verticalCenter
+                active: root.glyph !== ""
+                visible: active && !["open", "recordSheet"].includes(root.loadedState)
+
+                sourceComponent: MaterialSymbol {
+                    id: statusGlyph
+                    text: root.glyph
+                    fill: root.isDot ? 1 : 0
+                    iconSize: root.isDot ? 8 : 18
+                    color: root.isDot ? Appearance.colors.colPrimary : statusGlyph.attention && !root.pointShown ? Tacit.inkMain : Tacit.inkMeta
+
+                    readonly property bool attention: ["fiber_manual_record", "mic", "battery_alert", "circle", "progress_activity", "back_hand", "rate_review"].includes(root.glyph)
+                    function breathe() {
+                        if (attention && !breath.running)
+                            breath.start();
+                    }
+                    onAttentionChanged: attention ? breathe() : breath.stop()
+                    Connections {
+                        target: root
+                        function onGlyphChanged() { statusGlyph.breathe(); }
+                    }
+                    Component.onCompleted: breathe()
+                    SequentialAnimation {
+                        id: breath
+                        loops: 3
+                        alwaysRunToEnd: true
+                        ParallelAnimation {
+                            NumberAnimation { target: statusGlyph; property: "opacity"; to: 0.55; duration: 2600; easing.type: Easing.InOutSine }
+                            NumberAnimation { target: statusGlyph; property: "scale"; to: 1.035; duration: 2600; easing.type: Easing.InOutSine }
+                        }
+                        ParallelAnimation {
+                            NumberAnimation { target: statusGlyph; property: "opacity"; to: 1.0; duration: 2600; easing.type: Easing.InOutSine }
+                            NumberAnimation { target: statusGlyph; property: "scale"; to: 1.0; duration: 2600; easing.type: Easing.InOutSine }
+                        }
+                    }
                 }
-                ParallelAnimation {
-                    NumberAnimation { target: statusGlyph; property: "opacity"; to: 1.0; duration: 2600; easing.type: Easing.InOutSine }
-                    NumberAnimation { target: statusGlyph; property: "scale"; to: 1.0; duration: 2600; easing.type: Easing.InOutSine }
+            }
+
+            // Permanent battery icon + percentage on the right of the top bar
+            Row {
+                visible: Battery.available
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+
+                MaterialSymbol {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Battery.isPluggedIn ? "bolt" : (Battery.percentage <= 0.2 ? "battery_alert" : "battery_full")
+                    iconSize: 16
+                    color: !Battery.isPluggedIn && Battery.percentage <= 0.2 ? Tacit.inkMain : Tacit.inkMeta
+                }
+                WingText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: `${Math.round(Battery.percentage * 100)}%`
+                    font.family: Appearance.font.family.numbers
+                    font.pixelSize: 14
+                    color: Tacit.inkMain
                 }
             }
         }
@@ -282,10 +566,10 @@ Item {
         Behavior on opacity {
             NumberAnimation { duration: Appearance.animationCurves.expressiveFastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveFastEffects }
         }
-        anchors.left: centre.right
+        anchors.left: mediaTrigger.visible ? mediaTrigger.right : centre.right
         anchors.leftMargin: 8
-        anchors.right: parent.right
-        anchors.rightMargin: statusSlot.visible ? 12 + statusSlot.width + 8 : 10
+        anchors.right: rightCluster.left
+        anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         height: 24
         sourceComponent: root.rightFor(root.loadedState)
@@ -294,6 +578,8 @@ Item {
     function leftFor(state) {
         switch (state) {
         case "idle":
+            if (GlobalMenu.enabled)
+                return globalMenuWing;
             if (root.loadedIdleSub.includes("m"))
                 return artWing;
             if (root.loadedIdleSub.includes("t"))
@@ -332,8 +618,6 @@ Item {
         case "idle":
             if (root.loadedIdleSub.includes("t"))
                 return timerWing;
-            if (root.loadedIdleSub.includes("m"))
-                return spectrumWing;
             return null;
         case "open":
             // boring.notch OpenNotchHUD: a volume/brightness change while open takes the right
@@ -432,6 +716,236 @@ Item {
     }
 
     // -- idle
+    Component {
+        id: globalMenuWing
+        Item {
+            id: menuStripWrap
+            clip: true
+
+            Row {
+                id: menuRow
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+
+                // Keep compact timer glyph on the far left when active (music lives right of the clock)
+                TimerGlyph {
+                    visible: root.loadedIdleSub.includes("t")
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                // Active application name (bold & clickable, like macOS)
+                Item {
+                    id: appMenuBtn
+                    readonly property bool isOpen: GlobalMenu.isOpen && GlobalMenu.openMenuId === GlobalMenu.appMenuItem.id
+                    readonly property bool isHighlighted: GlobalMenu.barFocused && GlobalMenu.highlightedTopIndex === 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: appContentRow.implicitWidth + 16
+                    implicitHeight: 24
+
+                    function syncX() {
+                        const pt = appMenuBtn.mapToItem(null, 0, 0);
+                        GlobalMenu.registerTopButtonX(0, pt.x, root.screenData);
+                    }
+                    Component.onCompleted: Qt.callLater(syncX)
+                    onXChanged: Qt.callLater(syncX)
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 7
+                        color: (appMenuBtn.isOpen || appMenuBtn.isHighlighted)
+                            ? ColorUtils.transparentize(Tacit.inkMain, 0.84)
+                            : (appBtnMouse.containsMouse ? ColorUtils.transparentize(Tacit.inkMain, 0.90) : "transparent")
+                        Behavior on color {
+                            ColorAnimation { duration: 110 }
+                        }
+                    }
+
+                    Row {
+                        id: appContentRow
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        IconImage {
+                            visible: GlobalMenu.appIconSource.length > 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitSize: 15
+                            source: GlobalMenu.appIconSource
+                            smooth: true
+                            mipmap: true
+                        }
+
+                        MaterialSymbol {
+                            visible: GlobalMenu.appIconSymbol.length > 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: GlobalMenu.appIconSymbol
+                            iconSize: 15
+                            color: Tacit.inkMain
+                        }
+
+                        StyledText {
+                            id: appNameText
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: GlobalMenu.appName
+                            font.family: Appearance.font.family.main
+                            font.pixelSize: 13
+                            font.weight: Font.DemiBold
+                            color: Tacit.inkMain
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                        }
+                    }
+
+                    MouseArea {
+                        id: appBtnMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: {
+                            if (GlobalMenu.isOpen) {
+                                const pt = appMenuBtn.mapToItem(null, 0, 0);
+                                GlobalMenu.switchTopMenu(GlobalMenu.appMenuItem, pt.x, root.screenData);
+                            }
+                        }
+                        onClicked: {
+                            const pt = appMenuBtn.mapToItem(null, 0, 0);
+                            GlobalMenu.openTopMenu(GlobalMenu.appMenuItem, pt.x, root.screenData);
+                        }
+                    }
+                }
+
+                // Top-level application menus (File, Edit, View, ...)
+                Repeater {
+                    model: GlobalMenu.topItems
+                    delegate: Item {
+                        id: menuBtn
+                        required property var modelData
+                        required property int index
+                        readonly property int topIndex: menuBtn.index + 1
+                        readonly property bool isOpen: GlobalMenu.isOpen && GlobalMenu.openMenuId === modelData?.id
+                        readonly property bool isHighlighted: GlobalMenu.barFocused && GlobalMenu.highlightedTopIndex === menuBtn.topIndex
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitWidth: btnText.implicitWidth + 16
+                        implicitHeight: 24
+
+                        function syncX() {
+                            const pt = menuBtn.mapToItem(null, 0, 0);
+                            GlobalMenu.registerTopButtonX(menuBtn.topIndex, pt.x, root.screenData);
+                        }
+                        Component.onCompleted: Qt.callLater(syncX)
+                        onXChanged: Qt.callLater(syncX)
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 7
+                            color: (menuBtn.isOpen || menuBtn.isHighlighted)
+                                ? ColorUtils.transparentize(Tacit.inkMain, 0.84)
+                                : (btnMouse.containsMouse ? ColorUtils.transparentize(Tacit.inkMain, 0.90) : "transparent")
+                            Behavior on color {
+                                ColorAnimation { duration: 110 }
+                            }
+                        }
+
+                        StyledText {
+                            id: btnText
+                            anchors.centerIn: parent
+                            text: menuBtn.modelData?.label ?? ""
+                            font.family: Appearance.font.family.main
+                            font.pixelSize: 13
+                            font.weight: (menuBtn.isOpen || menuBtn.isHighlighted) ? Font.Medium : Font.Normal
+                            color: (menuBtn.isOpen || menuBtn.isHighlighted || btnMouse.containsMouse) ? Tacit.inkMain : Tacit.inkSec
+                            maximumLineCount: 1
+                        }
+
+                        MouseArea {
+                            id: btnMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: {
+                                if (GlobalMenu.isOpen) {
+                                    const pt = menuBtn.mapToItem(null, 0, 0);
+                                    GlobalMenu.switchTopMenu(menuBtn.modelData, pt.x, root.screenData);
+                                }
+                            }
+                            onClicked: {
+                                const pt = menuBtn.mapToItem(null, 0, 0);
+                                GlobalMenu.openTopMenu(menuBtn.modelData, pt.x, root.screenData);
+                            }
+                        }
+                    }
+                }
+
+                HoverHandler {
+                    onHoveredChanged: GlobalMenu.barHovered = hovered
+                }
+            }
+
+            Component.onDestruction: GlobalMenu.barHovered = false
+        }
+    }
+
+    Component {
+        id: idleMediaRightWing
+        Item {
+            // Music sits between the centre clock and whatever is on the right (timer / status glyph)
+            Row {
+                id: mediaNearClock
+                anchors.left: parent.left
+                anchors.leftMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+
+                StripArt {
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: MprisController.activePlayer?.trackArtUrl ?? ""
+                    opacity: MprisController.isPlaying ? 1 : 0.5
+                    Behavior on opacity {
+                        Anim { type: Anim.DefaultEffects }
+                    }
+                }
+
+                Visualizer {
+                    anchors.verticalCenter: parent.verticalCenter
+                    vertical: false
+                    isMaterial: false
+                    barCount: 5
+                    dotSize: 2
+                    dotSpacing: 2
+                    maxVisualizerValue: 1000
+                    maxBarHeight: 14
+                    implicitWidth: barCount * (dotSize + dotSpacing)
+                    implicitHeight: 16
+                    opacity: MprisController.isPlaying ? 1 : 0.4
+                    layer.enabled: true
+                    layer.effect: ColorOverlay {
+                        color: Tacit.inkMeta
+                    }
+                }
+            }
+
+            // If a timer is also running, keep it anchored on the far right of this wing
+            Row {
+                visible: root.loadedIdleSub.includes("t")
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 5
+                readonly property bool pomodoro: TimerService.pomodoroRunning
+                readonly property int secondsLeft: pomodoro ? TimerService.pomodoroSecondsLeft : TimerService.countdownSecondsLeft
+
+                TimerGlyph {
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconSize: 16
+                }
+                StripNum {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: TimerService.formatSeconds(Math.max(0, parent.secondsLeft))
+                }
+            }
+        }
+    }
+
     Component {
         id: artWing
         Item {

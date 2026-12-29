@@ -352,7 +352,11 @@ Item {
     property string compositorMonitor: ""
     property real screenRightEdge: 0
     property real screenBottomEdge: 0
+    property real screenTopEdge: 0
     property real slideOffsetY: 0
+    // When rendered inside the morphing top notch (IslandContent), hide the inner DockedRect
+    // so the notch's single Liquid Glass surface holds the content seamlessly.
+    property bool embedded: false
     // The toggles block is the panel's measure: seven height.action cells — six
     // secondaries in the row with the dots as the seventh — close it; the primary
     // square's two pills split the same width. The sliders, row and drawer's grid all
@@ -425,13 +429,14 @@ Item {
             DockedRect {
                 id: dockedBg
                 anchors.fill: parent
-                edge: "bottom-right"
+                visible: !root.embedded
+                edge: "top-right"
                 floating: Appearance.liquidGlass.enabled
-                useCompositorPlugin: Appearance.liquidGlass.enabled && root.compositorEnabled
+                useCompositorPlugin: Appearance.liquidGlass.enabled && root.compositorEnabled && !root.embedded
                 compositorId: "shell:sidebarRight"
                 compositorMonitor: root.compositorMonitor
                 compositorX: root.screenRightEdge - dockedBg.width
-                compositorY: root.screenBottomEdge - dockedBg.height + root.slideOffsetY
+                compositorY: root.screenTopEdge > 0 ? root.screenTopEdge : (root.screenBottomEdge - dockedBg.height + root.slideOffsetY)
                 designUnit: 0.85
                 cornerRadius: Appearance.liquidGlass.enabled ? 32 : sidebarRightBackground.radius
                 fillet: Appearance.liquidGlass.enabled ? 0 : 12

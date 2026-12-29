@@ -13,6 +13,8 @@ Singleton {
     property bool barOpen: true
     property bool equalizerOpen: false
     property bool sidebarRightOpen: false
+    property bool sidebarRightTriggerHovered: false
+    property var sidebarRightTriggerScreen: null
     // A section the control panel opens on (one of SidebarRightContent's section flags), then
     // clears: `sidebarRight openSound` (CTRL+SUPER+V).
     property string sidebarRightSection: ""

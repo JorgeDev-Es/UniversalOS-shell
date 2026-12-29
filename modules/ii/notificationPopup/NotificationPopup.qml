@@ -42,7 +42,10 @@ Scope {
         property bool isLeft: position.endsWith("left")
         property bool isRight: position.endsWith("right")
 
-        readonly property bool centerOpen: GlobalStates.notificationCenterOpen
+        // When the top bar owns the Notification Center morph panel, keep NotificationPopup
+        // for transient arrival popups & IPC only, without opening a duplicate centre overlay.
+        readonly property bool islandOwnsCenter: Config.options.island.enable ?? false
+        readonly property bool centerOpen: !root.islandOwnsCenter && GlobalStates.notificationCenterOpen
         // One event, one surface: with the island peeking notifications, the transient popup here
         // would be the second. Only the popup stands down - this file also owns the notification
         // CENTRE and the `notifications` IPC, and gating the whole panel off (which is what the
@@ -133,7 +136,7 @@ Scope {
             anchors.right: root.isRight ? parent.right : undefined
             anchors.left: root.isLeft ? parent.left : undefined
             anchors.horizontalCenter: root.isCenter ? parent.horizontalCenter : undefined
-            visible: !root.showing
+            visible: !root.showing && !root.islandOwnsCenter
 
             HoverHandler {
                 onHoveredChanged: {

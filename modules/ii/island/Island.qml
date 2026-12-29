@@ -8,15 +8,15 @@ import qs.services
 import qs.modules.common
 
 /**
- * The Dynamic Island: one top-centre layer window per screen, holding the morphing container.
- * The window itself never moves or resizes - only IslandContent does - so the reserved zone stays
- * constant and windows never jitter.
+ * Unified morphing top bar per screen + left Global Menu dropdown.
+ * The single Liquid Glass top bar (IslandContent) smoothly morphs in place into
+ * any TopPanelManager panel ("center" for Super+M, "control" for Super+N, and
+ * future floating panels) at its target alignment, then morphs smoothly back.
  */
 Scope {
     id: island
 
     Variants {
-        // For each monitor
         model: {
             const screens = Quickshell.screens;
             const list = Config.options.island.screenList;
@@ -35,32 +35,17 @@ Scope {
                 screen: islandLoader.modelData
 
                 WlrLayershell.namespace: "quickshell:island"
-                // Keys only when opened from a key (IslandController.keyboard); None otherwise so
-                // a hover never steals typing from the window under the pointer. Also only while
-                // THIS screen's sheet is really open - a stale flag must not hold the seat on a
-                // window showing the resting pill - and only on the screen the key was pressed
-                // on, so two monitors' notches never ask for the seat at once.
-                // Exclusive, and OnDemand is not an option here: this window is mapped for the
-                // session (the resting pill), and Hyprland gives focus on an interactivity change
-                // only to an exclusive surface (LayerSurface.cpp onCommit) - the sidebars get away
-                // with OnDemand because their window maps as it opens. While it is exclusive the
-                // compositor refuses keyboard focus to windows (FocusState.cpp), so a click
-                // elsewhere cannot take the keyboard back: Escape at the sheet level
-                // (IslandContent) and the shortcut are the ways out.
-                WlrLayershell.keyboardFocus: (IslandController.keyboard && islandContent.open && islandContent.keyScreen) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-                // Hyprland buries the Top layer under a fullscreen window. boring.notch's
-                // nowPlayingOnly: ride the Overlay layer while something plays in ANOTHER app, so a
-                // game or a film keeps the music's transport; the fullscreen window's own player (a
-                // video in the browser) is not another app, and the notch stays under it (Discord
-                // 2026-10-27: the notch over YouTube in fullscreen). A maximized window is not fullscreen.
+                WlrLayershell.keyboardFocus: (islandContent.open && TopPanelManager.pinned)
+                    ? WlrKeyboardFocus.OnDemand
+                    : WlrKeyboardFocus.None
+
                 readonly property var thisMonitorData: HyprlandData.monitors.find(m => m.name === islandRoot.screen?.name)
                 readonly property var fullscreenWindow: HyprlandData.trueFullscreenWindow(thisMonitorData?.activeWorkspace?.id)
                 readonly property bool overFullscreen: fullscreenWindow !== null && Config.options.island.showInFullscreenWhilePlaying
                     && IslandController.mediaPresent && MprisController.isPlaying
                     && !playsIn(fullscreenWindow, MprisController.activePlayer)
                 WlrLayershell.layer: overFullscreen ? WlrLayer.Overlay : WlrLayer.Top
-                // The player belongs to the window: its desktop entry or name is the window's app, or its
-                // bus name carries the window's process (Chromium's and Firefox's instance names do).
+
                 function playsIn(win, player) {
                     if (!win || !player)
                         return false;
@@ -71,41 +56,47 @@ Scope {
                         return true;
                     return win.pid > 0 && new RegExp(`\\D${win.pid}$`).test(String(player.dbusName || ""));
                 }
-                color: "transparent"
 
-                // Window-aware means honest: the reserve is exactly the resting header (34px)
-                // plus a 4px breath, plus the margin the notch is nudged down by, so the
-                // reserve always ends where the notch does. Peeks and the hover strip change
-                // width only, and the clicked sheet OVERLAYS windows like a menu does - so
-                // nothing on the desktop ever reflows because of the notch, and nothing moves
-                // under the pointer.
+                color: "transparent"
                 exclusionMode: ExclusionMode.Normal
                 exclusiveZone: Config.options.island.reservedHeight + IslandController.effectiveTopMargin
 
-                // Top-anchored only (the compositor centres it), at a FIXED size that never
-                // changes: 860 x 540 since the browser's address sheet (820 wide with its shadow,
-                // 2026-10-02); the other sheets keep to 440 (34 header + 150 player + 36 timer
-                // row + 212 rows). Not the screen's width: the compositor blends every mapped
-                // layer over every damaged pixel it overlaps. A window that resized on open/close
-                // was tried and reverted: Hyprland animates a layer's size change, scaling what it
-                // shows, so the notch shrank and swung aside (seen again growing it for the
-                // address sheet). The mask keeps everything outside the notch click-through.
                 anchors {
                     top: true
                     left: true
                     right: true
                 }
-                implicitHeight: 540 + IslandController.effectiveTopMargin
+                // Tall enough to host any morphed panel (Control Center, Shelf, future panels);
+                // mask keeps everything outside the active morph box 100% click-through.
+                implicitHeight: Math.max(540, (islandRoot.screen?.height ?? 1080) - 16)
                 mask: Region {
                     item: islandContent
                 }
 
-                // Include in focus grab, like the bar
+                // Persistent at rest; also dismissable while a panel is pinned (click/hotkey)
+                // so clicking anywhere outside immediately morphs back into the top bar.
+                readonly property bool shouldGrabDismiss: islandContent.open && TopPanelManager.pinned
+                onShouldGrabDismissChanged: {
+                    if (shouldGrabDismiss)
+                        GlobalFocusGrab.addDismissable(islandRoot);
+                    else
+                        GlobalFocusGrab.removeDismissable(islandRoot);
+                }
+
                 Component.onCompleted: {
                     GlobalFocusGrab.addPersistent(islandRoot);
                 }
                 Component.onDestruction: {
+                    GlobalFocusGrab.removeDismissable(islandRoot);
                     GlobalFocusGrab.removePersistent(islandRoot);
+                }
+
+                Connections {
+                    target: GlobalFocusGrab
+                    function onDismissed() {
+                        if (islandContent.open && TopPanelManager.pinned)
+                            TopPanelManager.close();
+                    }
                 }
 
                 IslandContent {
@@ -113,11 +104,12 @@ Scope {
                     screenData: islandRoot.screen
                     windowVisible: islandRoot.visible
                     monitorData: islandRoot.thisMonitorData
-                    anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
                     anchors.topMargin: IslandController.effectiveTopMargin
                 }
             }
         }
     }
+
+    AppMenuDropdown {}
 }
