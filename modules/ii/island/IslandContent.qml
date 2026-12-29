@@ -79,8 +79,8 @@ Item {
             return {
                 align: "center",
                 width: Math.min(centerSheet.implicitWidth, root.restingWidth),
-                height: Math.min(centerSheet.implicitHeight + 6, root.controlMaxHeight),
-                radius: lg ? 38 : 30
+                height: Math.min(centerSheet.implicitHeight, root.controlMaxHeight),
+                radius: lg ? 28 : 22
             };
         case "control":
             return {
@@ -96,19 +96,13 @@ Item {
                 height: Math.min(root.controlMaxHeight, notifSheet.implicitHeight + 42),
                 radius: lg ? 38 : 30
             };
-        case "media": {
-            const w = Math.min(Math.max(mediaSheet.implicitWidth, 480), root.restingWidth);
-            const cx = TopPanelManager.mediaAnchorX > 0
-                ? Math.round(TopPanelManager.mediaAnchorX - w / 2)
-                : Math.round((root.screenW - w) / 2);
+        case "media":
             return {
-                align: "custom",
-                customX: cx,
-                width: w,
-                height: Math.min(mediaSheet.implicitHeight + 42, root.controlMaxHeight),
-                radius: lg ? 38 : 30
+                align: "center",
+                width: Math.min(Math.max(mediaSheet.implicitWidth, 560), root.restingWidth),
+                height: Math.min(mediaSheet.implicitHeight + 38, root.controlMaxHeight),
+                radius: lg ? 28 : 22
             };
-        }
         default:
             return {
                 align: "center",
@@ -385,7 +379,7 @@ Item {
             id: headerWrap
             z: 2
             anchors.top: parent.top
-            anchors.topMargin: (root.keepHeaderStrip && root.activePanel !== "workspaces") ? 6 : 0
+            anchors.topMargin: (root.keepHeaderStrip && (root.activePanel === "control" || root.activePanel === "notifications")) ? 6 : 0
             anchors.left: parent.left
             anchors.right: parent.right
             height: root.open ? 38 : Math.max(38, root.height - root.promptHeight)
@@ -416,9 +410,9 @@ Item {
         Item {
             id: panelHolder
             anchors.fill: parent
-            anchors.topMargin: ["control", "notifications", "media"].includes(root.shownPanel)
+            anchors.topMargin: (root.shownPanel === "control" || root.shownPanel === "notifications")
                 ? 42
-                : (root.shownPanel === "center" ? 6 : 0)
+                : (root.shownPanel === "media" ? 38 : 0)
             opacity: root.open ? 1 : 0
             scale: root.open ? 1 : 0.88
             transformOrigin: Item.Top

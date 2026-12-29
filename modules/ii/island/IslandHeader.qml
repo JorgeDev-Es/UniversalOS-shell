@@ -43,7 +43,7 @@ Item {
     readonly property bool onlyLeftPair: TopPanelManager.isOpen && TopPanelManager.activePanel === "workspaces"
     readonly property bool onlyCenterPair: TopPanelManager.isOpen && (TopPanelManager.activePanel === "center" || TopPanelManager.activePanel === "media")
     readonly property bool onlyRightPair: TopPanelManager.isOpen && (TopPanelManager.activePanel === "control" || TopPanelManager.activePanel === "notifications")
-    readonly property bool hideCentreGroup: GlobalMenu.barActive || root.onlyLeftPair || root.onlyRightPair
+    readonly property bool hideCentreGroup: !root.onlyCenterPair && (GlobalMenu.barActive || root.onlyLeftPair || root.onlyRightPair)
     readonly property bool hideRightGroup: GlobalMenu.barActive || root.onlyLeftPair || root.onlyCenterPair
     readonly property bool hideLeftGroup: root.onlyRightPair || root.onlyCenterPair
 
@@ -618,9 +618,7 @@ Item {
             }
         }
 
-        x: TopPanelManager.isOpen && TopPanelManager.activePanel === "media"
-            ? 28
-            : Math.round((root.width - width) / 2)
+        x: Math.round((root.width - width) / 2)
         width: centre.live ? liveRow.width : (centre.shownUserBanner ? userClockBanner.implicitWidth : clockFace.width)
         height: parent.height
         visible: !GlobalStates.gridOver
