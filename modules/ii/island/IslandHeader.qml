@@ -41,7 +41,7 @@ Item {
     property string loadedIdleSub: root.idleSub   // bound until the first crossfade hands it over
 
     readonly property bool onlyLeftPair: TopPanelManager.isOpen && TopPanelManager.activePanel === "workspaces"
-    readonly property bool onlyCenterPair: TopPanelManager.isOpen && (TopPanelManager.activePanel === "center" || TopPanelManager.activePanel === "media")
+    readonly property bool onlyCenterPair: TopPanelManager.isOpen && (TopPanelManager.activePanel === "shelf" || TopPanelManager.activePanel === "center" || TopPanelManager.activePanel === "media")
     readonly property bool onlyRightPair: TopPanelManager.isOpen && (TopPanelManager.activePanel === "control" || TopPanelManager.activePanel === "notifications")
     readonly property bool hideCentreGroup: !root.onlyCenterPair && (GlobalMenu.barActive || root.onlyLeftPair || root.onlyRightPair)
     readonly property bool hideRightGroup: GlobalMenu.barActive || root.onlyLeftPair || root.onlyCenterPair
@@ -244,6 +244,211 @@ Item {
                     GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.64 : 0.76) }
                     GradientStop { position: 1.0; color: "transparent" }
                 }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- independent shelf group
+    // Sits to the left of the centre clock, integrated with centerTrigger and mediaTrigger.
+    // Shows the latest item added to DropShelf and disappears automatically when empty.
+    Item {
+        id: shelfTrigger
+        clip: true
+        readonly property bool isActive: TopPanelManager.activePanel === "shelf"
+        readonly property bool shown: !GlobalStates.gridOver && root.loadedState === "idle" && DropShelf.items.length > 0
+        readonly property string livePath: DropShelf.items.length > 0 ? String(DropShelf.items[DropShelf.items.length - 1] ?? "") : ""
+        readonly property int liveCount: DropShelf.items.length
+
+        property string shownPath: ""
+        property int shownCount: 0
+        property real swapOpacity: 1
+        property real swapOffsetY: 0
+
+        readonly property bool shownIsImage: /\.(png|jpe?g|webp|bmp|gif)$/i.test(shelfTrigger.shownPath)
+        readonly property bool shownIsDir: shelfTrigger.shownPath.endsWith("/")
+        readonly property string shownName: shelfTrigger.shownPath.replace(/\/$/, "").split("/").pop()
+
+        function syncShownShelf() {
+            shelfTrigger.shownPath = shelfTrigger.livePath;
+            shelfTrigger.shownCount = shelfTrigger.liveCount;
+        }
+
+        Component.onCompleted: shelfTrigger.syncShownShelf()
+
+        onLivePathChanged: {
+            if (shelfTrigger.shownPath.length === 0 || shelfTrigger.livePath.length === 0) {
+                shelfTrigger.syncShownShelf();
+                return;
+            }
+            if (shelfTrigger.livePath !== shelfTrigger.shownPath)
+                shelfSwapAnim.restart();
+        }
+        onLiveCountChanged: {
+            if (!shelfSwapAnim.running)
+                shelfTrigger.shownCount = shelfTrigger.liveCount;
+        }
+
+        SequentialAnimation {
+            id: shelfSwapAnim
+            ParallelAnimation {
+                NumberAnimation {
+                    target: shelfTrigger
+                    property: "swapOpacity"
+                    to: 0
+                    duration: 85
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: shelfTrigger
+                    property: "swapOffsetY"
+                    to: -5
+                    duration: 85
+                    easing.type: Easing.OutCubic
+                }
+            }
+            ScriptAction {
+                script: {
+                    shelfTrigger.syncShownShelf();
+                    shelfTrigger.swapOffsetY = 5;
+                }
+            }
+            ParallelAnimation {
+                NumberAnimation {
+                    target: shelfTrigger
+                    property: "swapOpacity"
+                    to: 1
+                    duration: 185
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                }
+                NumberAnimation {
+                    target: shelfTrigger
+                    property: "swapOffsetY"
+                    to: 0
+                    duration: 185
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                }
+            }
+        }
+
+        readonly property real maxAvailableW: root.onlyCenterPair
+            ? Math.max(0, centerTrigger.x - 32)
+            : Math.max(0, centerTrigger.x - (workspacesButton.x + workspacesButton.width + 16))
+        readonly property real maxPillW: Math.min(200, shelfTrigger.maxAvailableW)
+        readonly property real nameMaxW: Math.max(40, shelfTrigger.maxPillW - shelfThumbBox.width - (shelfCountText.visible ? shelfCountText.implicitWidth + 6 : 0) - 25)
+        readonly property real nameW: shelfTrigger.shownName.length > 0 ? Math.min(shelfPillName.implicitWidth, shelfTrigger.nameMaxW) : 0
+
+        visible: shelfTrigger.shown && shelfTrigger.maxAvailableW > 40
+        opacity: root.hideCentreGroup ? 0 : 1
+        enabled: !root.hideCentreGroup && shelfTrigger.shown
+        Behavior on opacity { NumberAnimation { duration: 140 } }
+        anchors.right: centerTrigger.left
+        anchors.rightMargin: 8
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: Math.min(shelfThumbBox.width + (shelfTrigger.nameW > 0 ? shelfTrigger.nameW + 7 : 0) + (shelfCountText.visible ? shelfCountText.implicitWidth + 6 : 0) + 18, shelfTrigger.maxPillW)
+
+        GlassHoverPill {
+            anchors.fill: parent
+            anchors.topMargin: 5
+            anchors.bottomMargin: 5
+            active: shelfTrigger.isActive
+            hovered: shelfTriggerHover.hovered
+        }
+
+        HoverHandler {
+            id: shelfTriggerHover
+            enabled: !root.hideCentreGroup && shelfTrigger.shown
+            onHoveredChanged: TopPanelManager.setTriggerHovered("shelf", hovered, root.screenData)
+        }
+        Component.onDestruction: {
+            if (shelfTriggerHover.hovered)
+                TopPanelManager.setTriggerHovered("shelf", false, root.screenData);
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: TopPanelManager.toggle("shelf", root.screenData, false)
+        }
+
+        Row {
+            id: shelfPillRow
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 9
+            anchors.right: parent.right
+            anchors.rightMargin: 9
+            spacing: 7
+            opacity: shelfTrigger.swapOpacity
+            transform: Translate {
+                y: shelfTrigger.swapOffsetY
+            }
+
+            Item {
+                id: shelfThumbBox
+                anchors.verticalCenter: parent.verticalCenter
+                width: 20
+                height: 20
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 6
+                    color: Appearance.colors.colLayer2
+                    visible: !shelfTrigger.shownIsImage || shelfThumbImg.status !== Image.Ready
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: shelfTrigger.shownIsDir ? "folder" : "draft"
+                        iconSize: 13
+                        color: Tacit.inkMain
+                    }
+                }
+
+                StyledImage {
+                    id: shelfThumbImg
+                    anchors.fill: parent
+                    visible: shelfTrigger.shownIsImage && status === Image.Ready
+                    source: shelfTrigger.shownIsImage ? FileUtils.fileUrl(shelfTrigger.shownPath) : ""
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: true
+                    sourceSize.width: 40
+                    sourceSize.height: 40
+                    layer.enabled: true
+                    layer.effect: OpacityMask {
+                        maskSource: Rectangle {
+                            width: 20
+                            height: 20
+                            radius: 6
+                        }
+                    }
+                }
+            }
+
+            StyledText {
+                id: shelfPillName
+                anchors.verticalCenter: parent.verticalCenter
+                visible: shelfTrigger.shownName.length > 0
+                width: shelfTrigger.nameW
+                text: shelfTrigger.shownName
+                font.family: Appearance.font.family.main
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+                elide: Text.ElideMiddle
+                maximumLineCount: 1
+                color: Tacit.inkMain
+            }
+
+            StyledText {
+                id: shelfCountText
+                anchors.verticalCenter: parent.verticalCenter
+                visible: shelfTrigger.shownCount > 1
+                text: `+${shelfTrigger.shownCount - 1}`
+                font.family: Appearance.font.family.numbers
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
+                color: Tacit.inkMeta
             }
         }
     }
@@ -1179,7 +1384,7 @@ Item {
         anchors.leftMargin: 4
         width: (GlobalMenu.barActive || root.onlyLeftPair)
             ? Math.max(0, root.width - (workspacesButton.x + workspacesButton.width + 14))
-            : Math.max(0, centre.x - (workspacesButton.x + workspacesButton.width + 12))
+            : Math.max(0, (shelfTrigger.visible ? shelfTrigger.x : centerTrigger.x) - (workspacesButton.x + workspacesButton.width + 12))
         anchors.verticalCenter: parent.verticalCenter
         height: 28
         sourceComponent: root.leftFor(root.loadedState)

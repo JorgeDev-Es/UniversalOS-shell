@@ -75,6 +75,13 @@ Item {
                 height: Math.min((workspacesLoader.item?.implicitHeight ?? 260) + 6, root.controlMaxHeight),
                 radius: lg ? 26 : 22
             };
+        case "shelf":
+            return {
+                align: "center",
+                width: Math.min(Math.max(shelfSheet.implicitWidth, 560), root.restingWidth),
+                height: Math.min(shelfSheet.implicitHeight + 38, root.controlMaxHeight),
+                radius: lg ? 28 : 22
+            };
         case "center":
             return {
                 align: "center",
@@ -334,7 +341,7 @@ Item {
             drag.accepted = drag.hasUrls;
             if (!drag.accepted)
                 return;
-            TopPanelManager.openCenter("shelf", root.screenData, false, false);
+            TopPanelManager.open("shelf", root.screenData, false, false);
         }
         onDropped: drop => {
             if (drop.hasUrls) {
@@ -425,7 +432,19 @@ Item {
                 Anim {}
             }
 
-            // Panel "center" (Super + M / Media / DropShelf / Recents / Record)
+            // Panel "shelf" (Independent DropShelf pill left of clock)
+            IslandShelfSheet {
+                id: shelfSheet
+                anchors.fill: parent
+                anchors.topMargin: 38
+                opacity: root.shownPanel === "shelf" ? 1 : 0
+                visible: opacity > 0.01
+                enabled: root.shownPanel === "shelf"
+                active: (root.open || panelHolder.opacity > 0.01) && root.shownPanel === "shelf"
+                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            }
+
+            // Panel "center" (Super + Space / Calendar / Recents / Record)
             IslandCenterSheet {
                 id: centerSheet
                 anchors.fill: parent

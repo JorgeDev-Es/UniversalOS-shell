@@ -8,11 +8,11 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.ii.sidebarRight.calendar
 
 /**
- * Inner content for the "center" morphed panel (Super + M / Super + Shift + R / center hover):
- * clean header (date + battery estimate), media player / drop shelf / screen recording,
- * recent arrivals, and running timer row.
+ * Inner content for the "center" morphed panel (Super + Space / Super + Shift + R / clock hover):
+ * calendar (moved from Control Center), recent arrivals, running timer row, and screen recording.
  */
 Item {
     id: sheet
@@ -39,18 +39,14 @@ Item {
         ? (sheet.recordMode === "saved" ? 520 : 660)
         : sheet.openGeometry.w
     implicitHeight: sheet.headerHeight + (
-        sheet.view === "shelf"
-            ? 150 + IslandController.openRowsHeight + (sheet.timerRunning ? 36 : 0)
-            : sheet.view === "record"
-                ? (sheet.recordMode === "saved" ? 94 : 82)
-                : sheet.openGeometry.h
+        sheet.view === "record"
+            ? (sheet.recordMode === "saved" ? 94 : 82)
+            : calendarWidget.implicitHeight + 12 + IslandController.openRowsHeight + (sheet.timerRunning ? 38 : 0)
     )
 
     // Pre-compile heavy states at startup
     property var warmStates: []
     Component.onCompleted: {
-        sheet.warmStates.push(Qt.createComponent(Qt.resolvedUrl("states/IslandSheet.qml"), Component.Asynchronous));
-        sheet.warmStates.push(Qt.createComponent(Qt.resolvedUrl("states/IslandShelf.qml"), Component.Asynchronous));
         sheet.warmStates.push(Qt.createComponent(Qt.resolvedUrl("states/IslandRecord.qml"), Component.Asynchronous));
     }
 
@@ -109,7 +105,7 @@ Item {
             if (!drag.accepted)
                 return;
             sheet.dragOver = true;
-            TopPanelManager.centerView = "shelf";
+            TopPanelManager.open("shelf", sheet.screenData, false, false);
         }
         onExited: {
             sheet.dragOver = false;
@@ -135,67 +131,41 @@ Item {
         }
     }
 
-    // Clean header inside the morphed center panel: date left (clock + media pill live in IslandHeader)
+    // Top 38px strip is owned by IslandHeader ([shelfTrigger] [Clock] [mediaTrigger]).
     Item {
-        id: sheetHeader
-        visible: sheet.headerHeight > 0
         anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: sheet.headerHeight
-
-        StyledText {
-            anchors.left: parent.left
-            anchors.leftMargin: 28
-            anchors.verticalCenter: parent.verticalCenter
-            text: Qt.formatDate(new Date(), "ddd d MMM")
-            font.family: Appearance.font.family.condensed
-            font.pixelSize: 14
-            font.weight: Font.DemiBold
-            color: IslandController.subtextColor
-        }
-    }
-
-    Item {
-        anchors.top: sheetHeader.visible ? sheetHeader.bottom : parent.top
+        anchors.topMargin: sheet.headerHeight
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
 
+        // Calendar (moved from Control Center into the clock's Top Notch)
+        CalendarWidget {
+            id: calendarWidget
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 24
+            anchors.rightMargin: 24
+            anchors.top: parent.top
+            visible: sheet.view !== "record"
+            fillWidth: true
+            expandable: true
+            expanded: true
+        }
+
         Loader {
             id: sheetLoader
             anchors.fill: parent
-            anchors.bottomMargin: sheet.view === "record" ? 0 : (sheet.timerRunning ? 38 : 0) + IslandController.openRowsHeight
-            active: sheet.active
-            asynchronous: sheet.view !== "record"
-            source: sheet.view === "shelf"
-                ? "states/IslandShelf.qml"
-                : sheet.view === "record"
-                    ? "states/IslandRecord.qml"
-                    : "states/IslandSheet.qml"
+            active: sheet.active && sheet.view === "record"
+            asynchronous: false
+            source: "states/IslandRecord.qml"
 
             onLoaded: {
-                if (sheet.view === "record") {
-                    item.mode = Qt.binding(() => sheet.recordMode);
-                    item.screenName = sheet.screenData?.name ?? "";
-                    item.dragProxy = dragProxy;
-                    item.close.connect(() => TopPanelManager.close());
-                    item.acted.connect(() => TopPanelManager.recordActed = true);
-                }
-                if (sheet.view === "home") {
-                    item.raise.connect(() => TopPanelManager.close());
-                    item.textDragOver = Qt.binding(() => sheet.textDragOver);
-                }
-                if (sheet.view === "shelf") {
-                    item.dragProxy = dragProxy;
-                    item.dragOver = Qt.binding(() => sheet.dragOver);
-                    item.openFile.connect(path => {
-                        if (path.length > 0)
-                            Quickshell.execDetached(["xdg-open", path]);
-                        TopPanelManager.close();
-                    });
-                    DropShelf.prune();
-                }
+                item.mode = Qt.binding(() => sheet.recordMode);
+                item.screenName = sheet.screenData?.name ?? "";
+                item.dragProxy = dragProxy;
+                item.close.connect(() => TopPanelManager.close());
+                item.acted.connect(() => TopPanelManager.recordActed = true);
             }
         }
 

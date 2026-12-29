@@ -15,6 +15,7 @@ Item {
     // users that want the month straight away (Background) see it unchanged.
     property bool expandable: false
     property bool expanded: false
+    property bool fillWidth: false
     // A new Date() inside the layout helpers is not a QML dependency, so the grid has to be
     // bound to the clock to survive midnight. Midnight of the clock's day, not the clock
     // itself: the grid depends on the day, not on every tick.
@@ -32,7 +33,7 @@ Item {
                     return r;
         return 0;
     }
-    width: calendarColumn.width
+    implicitWidth: calendarColumn.implicitWidth
     implicitHeight: calendarColumn.height + 10 * 2
     // The fold: the week strip unfolds to the month and folds back with the
     // emphasized curve; while it moves the surplus rows are clipped, so the same
@@ -58,11 +59,16 @@ Item {
         }
     }
 
+    readonly property real colSpacing: calendar.fillWidth && calendar.width > 0
+        ? Math.max(5, Math.floor((calendar.width - 7 * 38) / 6))
+        : 5
+
     ColumnLayout {
         id: calendarColumn
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         anchors.topMargin: 10
+        width: calendar.fillWidth ? calendar.width : implicitWidth
         spacing: 5
 
         // Calendar header
@@ -128,8 +134,9 @@ Item {
         RowLayout {
             id: weekDaysRow
             Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: calendar.fillWidth
             Layout.fillHeight: false
-            spacing: 5
+            spacing: calendar.colSpacing
             Repeater {
                 model: CalendarLayout.weekDays
                 delegate: CalendarDayButton {
@@ -150,8 +157,9 @@ Item {
             delegate: RowLayout {
                 readonly property int row: expanded || !expandable ? modelData : calendar.todayRow
                 Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: calendar.fillWidth
                 Layout.fillHeight: false
-                spacing: 5
+                spacing: calendar.colSpacing
                 Repeater {
                     model: Array(7).fill(row)
                     delegate: CalendarDayButton {

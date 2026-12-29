@@ -109,15 +109,19 @@ Singleton {
         }
 
         if (panelId === "center" && switching && root.centerView !== "record") {
-            root.centerView = DropShelf.items.length > 0 ? "shelf" : "home";
-            IslandController.snapshotRows(true, root.centerView === "shelf");
+            root.centerView = "home";
+            IslandController.snapshotRows(true, false);
         }
     }
 
     function openCenter(view, screen, pin, withKeyboard) {
-        root.centerView = view || (DropShelf.items.length > 0 ? "shelf" : "home");
+        if (view === "shelf") {
+            root.open("shelf", screen, pin, withKeyboard);
+            return;
+        }
+        root.centerView = view || "home";
         if (root.centerView !== "record")
-            IslandController.snapshotRows(root.centerView !== "shelf", root.centerView === "shelf");
+            IslandController.snapshotRows(true, false);
         root.open("center", screen, pin, withKeyboard);
     }
 
@@ -162,7 +166,8 @@ Singleton {
     function isPairedSwitch(fromPanel, toPanel) {
         if ((fromPanel === "control" && toPanel === "notifications") || (fromPanel === "notifications" && toPanel === "control"))
             return true;
-        if ((fromPanel === "center" && toPanel === "media") || (fromPanel === "media" && toPanel === "center"))
+        const centerGroup = ["shelf", "center", "media"];
+        if (centerGroup.includes(fromPanel) && centerGroup.includes(toPanel) && fromPanel !== toPanel)
             return true;
         return false;
     }
@@ -209,7 +214,8 @@ Singleton {
     }
 
     onCenterDraggingOutChanged: {
-        if (!root.centerDraggingOut && root.activePanel === "center" && !root.pinned && root.hoveredPanel !== "center" && root.hoveredTrigger !== "center")
+        const panel = root.activePanel;
+        if (!root.centerDraggingOut && (panel === "center" || panel === "shelf") && !root.pinned && root.hoveredPanel !== panel && root.hoveredTrigger !== panel)
             hoverCloseTimer.restart();
     }
 
@@ -281,7 +287,7 @@ Singleton {
             if (!GlobalStates.dropShelfOpen)
                 return;
             GlobalStates.dropShelfOpen = false;
-            root.openCenter("shelf", null, true, false);
+            root.open("shelf", null, true, false);
         }
     }
 
@@ -323,6 +329,11 @@ Singleton {
         }
     }
 
+    CompositorGlobalShortcut {
+        name: "topPanelShelfToggle"
+        description: "Toggle the DropShelf floating panel"
+        onPressed: root.toggle("shelf", null, false)
+    }
     CompositorGlobalShortcut {
         name: "topPanelCenterToggle"
         description: "Toggle the top notch center panel"

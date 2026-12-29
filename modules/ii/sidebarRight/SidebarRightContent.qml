@@ -19,7 +19,6 @@ import qs.modules.ii.sidebarRight.vpn
 import qs.modules.ii.sidebarRight.nightLight
 import qs.modules.ii.sidebarRight.volumeMixer
 import qs.modules.ii.sidebarRight.wifiNetworks
-import qs.modules.ii.sidebarRight.calendar
 
 /**
  * The control panel, as ygnk rearranged it (ciscobugger/tacit#4, Tacit 1.2).
@@ -757,22 +756,7 @@ Item {
                     }
                 }
 
-                // -------------------------------------- calendar (its own group)
-                // Always with the panel, below the sliders: no opener, no flag — it is
-                // where the clock used to lead you to, kept in place instead. The week
-                // strip is the resting shape: one row, the current week; the header's
-                // button unfolds the full month and folds it back.
-                CalendarWidget {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: Kit.tokens.space.s
-                    expandable: true
-                }
-
-                // The sections (wifi, vpn, bluetooth, mixer...) are not here any more:
-                // with a submenu the toggle opens its floating card over the panel — see
-                // submenuLayer below the body.
-
-                // The hairline opens the bottom row's group: calendar apart, then the
+                // The hairline opens the bottom row's group: toggles/sliders apart, then the
                 // row and the notice's strip together.
                 Hairline {
                     Layout.topMargin: Kit.tokens.space.s
