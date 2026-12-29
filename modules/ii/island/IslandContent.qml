@@ -71,33 +71,33 @@ Item {
         case "workspaces":
             return {
                 align: "left",
-                width: Math.min(workspacesLoader.item?.implicitWidth ?? 520, root.restingWidth),
-                height: Math.min(workspacesLoader.item?.implicitHeight ?? 260, root.controlMaxHeight),
+                width: Math.min(Math.max(workspacesLoader.item?.implicitWidth ?? 520, GlobalMenu.actionBarWidth + 76), root.restingWidth),
+                height: Math.min((workspacesLoader.item?.implicitHeight ?? 260) + 12, root.controlMaxHeight),
                 radius: lg ? 38 : 30
             };
         case "center":
             return {
                 align: "center",
                 width: Math.min(centerSheet.implicitWidth, root.restingWidth),
-                height: Math.min(centerSheet.implicitHeight, root.controlMaxHeight),
+                height: Math.min(centerSheet.implicitHeight + 6, root.controlMaxHeight),
                 radius: lg ? 38 : 30
             };
         case "control":
             return {
                 align: "right",
                 width: Math.min(root.controlWidth, root.restingWidth),
-                height: root.controlHeight,
+                height: Math.min(root.controlMaxHeight, root.controlHeight + 42),
                 radius: lg ? 38 : 30
             };
         case "notifications":
             return {
                 align: "right",
                 width: Math.min(notifSheet.implicitWidth, root.restingWidth),
-                height: Math.min(notifSheet.implicitHeight, root.controlMaxHeight),
+                height: Math.min(root.controlMaxHeight, notifSheet.implicitHeight + 42),
                 radius: lg ? 38 : 30
             };
         case "media": {
-            const w = Math.min(mediaSheet.implicitWidth, root.restingWidth);
+            const w = Math.min(Math.max(mediaSheet.implicitWidth, 480), root.restingWidth);
             const cx = TopPanelManager.mediaAnchorX > 0
                 ? Math.round(TopPanelManager.mediaAnchorX - w / 2)
                 : Math.round((root.screenW - w) / 2);
@@ -105,7 +105,7 @@ Item {
                 align: "custom",
                 customX: cx,
                 width: w,
-                height: Math.min(mediaSheet.implicitHeight, root.controlMaxHeight),
+                height: Math.min(mediaSheet.implicitHeight + 42, root.controlMaxHeight),
                 radius: lg ? 38 : 30
             };
         }
@@ -119,6 +119,7 @@ Item {
         }
     }
 
+    readonly property bool keepHeaderStrip: root.open && !(root.activePanel === "center" && TopPanelManager.centerView === "record")
     readonly property bool menuShrunk: GlobalMenu.barActive && root.isActiveScreen && !root.open
     readonly property bool barHoverBoost: !root.open && (morphHover.hovered || GlobalMenu.barActive)
     readonly property real barHeight: root.barHoverBoost ? 42 : 38
@@ -379,16 +380,22 @@ Item {
             onStatusChanged: IslandController.sandReady = status === Loader.Ready
         }
 
-        // Layer 1: Resting top bar header (fades cleanly out as the bar morphs into a panel)
+        // Layer 1: Top bar header (stays visible for paired panels: Workspaces+ActionBar & Control+Notifications)
         Item {
             id: headerWrap
+            z: 2
             anchors.top: parent.top
+            anchors.topMargin: root.keepHeaderStrip ? 6 : 0
             anchors.left: parent.left
             anchors.right: parent.right
             height: root.open ? 38 : Math.max(38, root.height - root.promptHeight)
-            opacity: root.open ? 0 : 1
+            opacity: (root.open && !root.keepHeaderStrip) ? 0 : 1
             visible: opacity > 0.01
-            enabled: !root.open
+            enabled: !root.open || root.keepHeaderStrip
+
+            Behavior on anchors.topMargin {
+                NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+            }
 
             Behavior on opacity {
                 NumberAnimation {
@@ -409,6 +416,9 @@ Item {
         Item {
             id: panelHolder
             anchors.fill: parent
+            anchors.topMargin: ["control", "notifications", "media"].includes(root.shownPanel)
+                ? 42
+                : (root.shownPanel === "workspaces" || root.shownPanel === "center" ? 6 : 0)
             opacity: root.open ? 1 : 0
             scale: root.open ? 1 : 0.88
             transformOrigin: Item.Top

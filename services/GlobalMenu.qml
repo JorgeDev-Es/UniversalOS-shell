@@ -495,6 +495,8 @@ Singleton {
             hoverCloseTimer.stop();
             barCollapseTimer.stop();
             root.barEngaged = true;
+            if (TopPanelManager.activePanel === "workspaces" && !TopPanelManager.pinned)
+                TopPanelManager.close();
         } else {
             hoverOpenTimer.stop();
             if (root.hoverOpened && !root.dropdownHovered)

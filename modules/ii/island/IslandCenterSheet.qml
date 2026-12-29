@@ -34,7 +34,7 @@ Item {
     onTextDragOverChanged: IslandController.textDragOver = sheet.textDragOver
     onDraggingOutChanged: TopPanelManager.centerDraggingOut = sheet.draggingOut
 
-    readonly property real headerHeight: sheet.view === "record" ? 0 : 34
+    readonly property real headerHeight: sheet.view === "record" ? 0 : 38
     implicitWidth: sheet.view === "record"
         ? (sheet.recordMode === "saved" ? 520 : 660)
         : sheet.openGeometry.w
@@ -135,7 +135,7 @@ Item {
         }
     }
 
-    // Clean header inside the morphed center panel: date left, clock center, battery right
+    // Clean header inside the morphed center panel: date left (clock + media pill live in IslandHeader)
     Item {
         id: sheetHeader
         visible: sheet.headerHeight > 0
@@ -146,48 +146,13 @@ Item {
 
         StyledText {
             anchors.left: parent.left
-            anchors.leftMargin: 20
+            anchors.leftMargin: 28
             anchors.verticalCenter: parent.verticalCenter
             text: Qt.formatDate(new Date(), "ddd d MMM")
             font.family: Appearance.font.family.condensed
             font.pixelSize: 14
+            font.weight: Font.DemiBold
             color: IslandController.subtextColor
-        }
-
-        StripClock {
-            anchors.centerIn: parent
-        }
-
-        Row {
-            visible: Battery.available
-            anchors.right: parent.right
-            anchors.rightMargin: 20
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 5
-
-            MaterialSymbol {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Battery.isPluggedIn ? "bolt" : (Battery.percentage <= 0.2 ? "battery_alert" : "battery_full")
-                iconSize: 15
-                color: !Battery.isPluggedIn && Battery.percentage <= 0.2 ? Tacit.inkMain : IslandController.subtextColor
-            }
-            StyledText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: {
-                    const pct = `${Math.round(Battery.percentage * 100)}%`;
-                    if (Battery.drainingOnAc)
-                        return `${pct} · not charging`;
-                    const secs = Battery.isCharging ? Battery.timeToFull : Battery.timeToEmpty;
-                    if (!(secs > 60))
-                        return pct;
-                    const m = Math.round(secs / 60);
-                    const span = m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
-                    return Battery.isCharging ? `${pct} · ${span} to full` : `${pct} · ${span}`;
-                }
-                font.family: Appearance.font.family.numbers
-                font.pixelSize: 13
-                color: IslandController.subtextColor
-            }
         }
     }
 

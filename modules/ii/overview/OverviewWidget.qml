@@ -207,6 +207,7 @@ Item {
                 opacity: root.embedded ? 1 : Math.max(0, Math.min(1, (root.openness - 0.4) / 0.4))
 
                 MaterialSymbol {
+                    visible: !root.embedded
                     anchors.left: parent.left
                     anchors.leftMargin: 22
                     y: (root.stripHeight - height) / 2

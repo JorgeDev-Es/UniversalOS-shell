@@ -40,6 +40,13 @@ Item {
         + (IslandController.focusRunning ? "t" : "")
     property string loadedIdleSub: root.idleSub   // bound until the first crossfade hands it over
 
+    readonly property bool onlyLeftPair: TopPanelManager.isOpen && TopPanelManager.activePanel === "workspaces"
+    readonly property bool onlyCenterPair: TopPanelManager.isOpen && (TopPanelManager.activePanel === "center" || TopPanelManager.activePanel === "media")
+    readonly property bool onlyRightPair: TopPanelManager.isOpen && (TopPanelManager.activePanel === "control" || TopPanelManager.activePanel === "notifications")
+    readonly property bool hideCentreGroup: GlobalMenu.barActive || root.onlyLeftPair || root.onlyRightPair
+    readonly property bool hideRightGroup: GlobalMenu.barActive || root.onlyLeftPair || root.onlyCenterPair
+    readonly property bool hideLeftGroup: root.onlyRightPair || root.onlyCenterPair
+
     // When volume/track/reload/greeting fires, keep the left action bar and right status cluster intact
     // and swap only the relevant slot next to or in place of the clock.
     readonly property bool volumeInMediaSlot: IslandController.transientShowing
@@ -252,8 +259,8 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         visible: !GlobalStates.gridOver
-        opacity: GlobalMenu.barActive ? 0 : 1
-        enabled: !GlobalMenu.barActive
+        opacity: root.hideCentreGroup ? 0 : 1
+        enabled: !root.hideCentreGroup
         Behavior on opacity { NumberAnimation { duration: 140 } }
 
         GlassHoverPill {
@@ -369,14 +376,16 @@ Item {
             }
         }
 
-        readonly property real maxAvailableW: Math.max(0, rightCluster.x - (centerTrigger.x + centerTrigger.width + 16) - (root.loadedIdleSub.includes("t") ? 72 : 8))
+        readonly property real maxAvailableW: root.onlyCenterPair
+            ? Math.max(0, root.width - (centerTrigger.x + centerTrigger.width + 32))
+            : Math.max(0, rightCluster.x - (centerTrigger.x + centerTrigger.width + 16) - (root.loadedIdleSub.includes("t") ? 72 : 8))
         readonly property real maxPillW: Math.min(250, mediaTrigger.maxAvailableW)
         readonly property real titleMaxW: Math.max(40, mediaTrigger.maxPillW - mediaPillArt.width - (mediaPillSpec.visible ? mediaPillSpec.width + 7 : 0) - 25)
         readonly property real titleW: mediaTrigger.shownTitle.length > 0 ? Math.min(mediaPillTitle.implicitWidth, mediaTrigger.titleMaxW) : 0
 
         visible: mediaTrigger.shown && mediaTrigger.maxAvailableW > 40
-        opacity: (GlobalMenu.barActive || root.volumeInMediaSlot) ? 0 : 1
-        enabled: !GlobalMenu.barActive && !root.volumeInMediaSlot
+        opacity: (root.hideCentreGroup || root.volumeInMediaSlot) ? 0 : 1
+        enabled: !root.hideCentreGroup && !root.volumeInMediaSlot
         Behavior on opacity { NumberAnimation { duration: 140 } }
         anchors.left: centerTrigger.right
         anchors.leftMargin: 8
@@ -495,7 +504,9 @@ Item {
     // Transient volume HUD occupying the exact music pill slot beside the clock.
     Item {
         id: volumeHudPill
-        readonly property real maxAvailableW: Math.max(0, rightCluster.x - (centerTrigger.x + centerTrigger.width + 16) - (root.loadedIdleSub.includes("t") ? 72 : 8))
+        readonly property real maxAvailableW: root.onlyCenterPair
+            ? Math.max(0, root.width - (centerTrigger.x + centerTrigger.width + 32))
+            : Math.max(0, rightCluster.x - (centerTrigger.x + centerTrigger.width + 16) - (root.loadedIdleSub.includes("t") ? 72 : 8))
         readonly property bool muted: Audio.sink?.audio.muted ?? false
         readonly property real value: Audio.sink?.audio.volume ?? 0
         readonly property string glyph: muted ? "volume_off" : (value < 0.01 ? "volume_mute" : (value < 0.5 ? "volume_down" : "volume_up"))
@@ -607,11 +618,13 @@ Item {
             }
         }
 
-        x: Math.round((root.width - width) / 2)
+        x: TopPanelManager.isOpen && TopPanelManager.activePanel === "media"
+            ? 28
+            : Math.round((root.width - width) / 2)
         width: centre.live ? liveRow.width : (centre.shownUserBanner ? userClockBanner.implicitWidth : clockFace.width)
         height: parent.height
         visible: !GlobalStates.gridOver
-        opacity: GlobalMenu.barActive ? 0 : 1
+        opacity: root.hideCentreGroup ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: 140 } }
 
         StripClock {
@@ -884,13 +897,13 @@ Item {
         readonly property bool isActive: TopPanelManager.activePanel === "notifications"
         readonly property bool hasUnread: Notifications.unread > 0
         anchors.right: parent.right
-        anchors.rightMargin: 6
+        anchors.rightMargin: root.onlyRightPair ? 16 : 6
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 30
         visible: !GlobalStates.gridOver && !root.shownNotifBanner
-        opacity: GlobalMenu.barActive ? 0 : root.rightSwapOpacity
-        enabled: !GlobalMenu.barActive && !root.shownNotifBanner
+        opacity: root.hideRightGroup ? 0 : root.rightSwapOpacity
+        enabled: !root.hideRightGroup && !root.shownNotifBanner
         transform: Translate {
             y: root.rightSwapOffsetY
         }
@@ -952,8 +965,8 @@ Item {
         anchors.bottom: parent.bottom
         width: rightClusterRow.implicitWidth + 20
         visible: !GlobalStates.gridOver && !root.shownNotifBanner
-        opacity: GlobalMenu.barActive ? 0 : root.rightSwapOpacity
-        enabled: !GlobalMenu.barActive && !root.shownNotifBanner
+        opacity: root.hideRightGroup ? 0 : root.rightSwapOpacity
+        enabled: !root.hideRightGroup && !root.shownNotifBanner
         transform: Translate {
             y: root.rightSwapOffsetY
         }
@@ -1110,11 +1123,14 @@ Item {
         id: workspacesButton
         readonly property bool isActive: TopPanelManager.activePanel === "workspaces"
         anchors.left: parent.left
-        anchors.leftMargin: 4
+        anchors.leftMargin: root.onlyLeftPair ? 16 : 4
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 34
         visible: !GlobalStates.gridOver
+        opacity: root.hideLeftGroup ? 0 : 1
+        enabled: !root.hideLeftGroup
+        Behavior on opacity { NumberAnimation { duration: 140 } }
 
         GlassHoverPill {
             anchors.fill: parent
@@ -1151,13 +1167,14 @@ Item {
     Loader {
         id: leftWing
         // fades under the workspace sheet and back in once the sheet is gone into the notch
-        opacity: GlobalStates.gridOver ? 0 : 1
+        opacity: (GlobalStates.gridOver || root.hideLeftGroup) ? 0 : 1
+        enabled: !root.hideLeftGroup
         Behavior on opacity {
             NumberAnimation { duration: Appearance.animationCurves.expressiveFastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveFastEffects }
         }
         anchors.left: workspacesButton.right
         anchors.leftMargin: 4
-        width: GlobalMenu.barActive
+        width: (GlobalMenu.barActive || root.onlyLeftPair)
             ? Math.max(0, root.width - (workspacesButton.x + workspacesButton.width + 14))
             : Math.max(0, centre.x - (workspacesButton.x + workspacesButton.width + 12))
         anchors.verticalCenter: parent.verticalCenter
