@@ -140,8 +140,19 @@ Scope {
         GlobalStates.overviewOpen = true;
     }
 
+    Connections {
+        target: GlobalStates
+        function onWorkspacesOverviewRequested(fromHover) {
+            if (!GlobalStates.overviewOpen || overviewScope.paletteMode) {
+                GlobalStates.workspacesHoverOpened = !!fromHover;
+                overviewScope.openWorkspaces();
+            }
+        }
+    }
+
     function openWorkspaces() {
         if (GlobalStates.overviewOpen && !overviewScope.paletteMode) {
+            GlobalStates.workspacesHoverOpened = false;
             GlobalStates.overviewOpen = false;
             return;
         }
@@ -387,7 +398,9 @@ Scope {
         Column {
             id: columnLayout
             visible: GlobalStates.overviewOpen || overviewScope.gridAlive || overviewScope.paletteAlive || overviewScope.dockAlive
-            anchors.horizontalCenter: parent.horizontalCenter
+            x: overviewScope.paletteMode
+                ? Math.round((parent.width - columnLayout.width) / 2)
+                : Math.max(Config.options.island.topMargin, 8)
             // The palette sits on the bottom edge and slides up by a transform in
             // SearchWidget.qml. It used to slide by animating a bottomMargin from below the
             // window; the column (and with it the input mask) then started outside the surface,
@@ -666,6 +679,7 @@ Scope {
         description: "Toggles overview on press"
 
         onPressed: {
+            GlobalStates.workspacesHoverOpened = false;
             overviewScope.openWorkspaces();
         }
     }

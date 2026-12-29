@@ -9,6 +9,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import UniversalOS.LiquidGlass 1.0
 
 /**
  * The 34px header: [left wing]  time · status glyph  [right wing].
@@ -105,6 +106,66 @@ Item {
         }
     }
 
+    component GlassHoverPill: Item {
+        id: gPill
+        property bool active: false
+        property bool hovered: false
+        readonly property bool shown: active || hovered
+        readonly property real radius: height / 2
+        opacity: shown ? 1 : 0
+        visible: opacity > 0.01
+
+        Behavior on opacity {
+            NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: gPill.radius
+            border.width: 1
+            border.color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.55 : 0.72)
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.80 : 0.88) }
+                GradientStop { position: 0.45; color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.94 : 0.97) }
+                GradientStop { position: 1.0; color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.88 : 0.94) }
+            }
+            // Curved top specular lens highlight
+            Rectangle {
+                anchors.top: parent.top
+                anchors.topMargin: 1
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: parent.radius * 0.5
+                anchors.rightMargin: parent.radius * 0.5
+                height: 1
+                radius: 0.5
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.35 : 0.55) }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
+            // Soft bottom inner reflection lip
+            Rectangle {
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 1
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: parent.radius * 0.7
+                anchors.rightMargin: parent.radius * 0.7
+                height: 1
+                radius: 0.5
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.64 : 0.76) }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- centre trigger
     // Covers ONLY the centre clock. Hovering (300ms) or clicking opens the "center" panel
     // (Super + M: shelf, recents, recording). Music is now its own independent group beside it.
@@ -120,17 +181,12 @@ Item {
         enabled: !GlobalMenu.barActive
         Behavior on opacity { NumberAnimation { duration: 140 } }
 
-        Rectangle {
+        GlassHoverPill {
             anchors.fill: parent
             anchors.topMargin: 5
             anchors.bottomMargin: 5
-            radius: 10
-            color: centerTrigger.isActive
-                ? ColorUtils.transparentize(Tacit.inkMain, 0.86)
-                : (centerTriggerHover.hovered && root.loadedState === "idle"
-                    ? ColorUtils.transparentize(Tacit.inkMain, 0.92)
-                    : "transparent")
-            Behavior on color { ColorAnimation { duration: 110 } }
+            active: centerTrigger.isActive
+            hovered: centerTriggerHover.hovered && root.loadedState === "idle"
         }
 
         HoverHandler {
@@ -266,17 +322,12 @@ Item {
             Qt.callLater(syncAnchor);
         }
 
-        Rectangle {
+        GlassHoverPill {
             anchors.fill: parent
             anchors.topMargin: 5
             anchors.bottomMargin: 5
-            radius: 10
-            color: mediaTrigger.isActive
-                ? ColorUtils.transparentize(Tacit.inkMain, 0.86)
-                : (mediaTriggerHover.hovered
-                    ? ColorUtils.transparentize(Tacit.inkMain, 0.92)
-                    : "transparent")
-            Behavior on color { ColorAnimation { duration: 110 } }
+            active: mediaTrigger.isActive
+            hovered: mediaTriggerHover.hovered
         }
 
         HoverHandler {
@@ -654,17 +705,12 @@ Item {
         enabled: !GlobalMenu.barActive
         Behavior on opacity { NumberAnimation { duration: 140 } }
 
-        Rectangle {
+        GlassHoverPill {
             anchors.fill: parent
             anchors.topMargin: 5
             anchors.bottomMargin: 5
-            radius: 10
-            color: notifButton.isActive
-                ? ColorUtils.transparentize(Tacit.inkMain, 0.86)
-                : (notifBtnHover.hovered
-                    ? ColorUtils.transparentize(Tacit.inkMain, 0.92)
-                    : "transparent")
-            Behavior on color { ColorAnimation { duration: 110 } }
+            active: notifButton.isActive
+            hovered: notifBtnHover.hovered
         }
 
         HoverHandler {
@@ -719,17 +765,12 @@ Item {
         enabled: !GlobalMenu.barActive
         Behavior on opacity { NumberAnimation { duration: 140 } }
 
-        Rectangle {
+        GlassHoverPill {
             anchors.fill: parent
             anchors.topMargin: 5
             anchors.bottomMargin: 5
-            radius: 10
-            color: rightCluster.isActive
-                ? ColorUtils.transparentize(Tacit.inkMain, 0.86)
-                : (rightClusterHover.hovered
-                    ? ColorUtils.transparentize(Tacit.inkMain, 0.92)
-                    : "transparent")
-            Behavior on color { ColorAnimation { duration: 110 } }
+            active: rightCluster.isActive
+            hovered: rightClusterHover.hovered
         }
 
         HoverHandler {
@@ -869,6 +910,67 @@ Item {
         onClicked: IslandController.stopRecording()
     }
 
+    // ---------------------------------------------------------------- workspaces overview button (left of action bar)
+    Item {
+        id: workspacesButton
+        readonly property bool isActive: GlobalStates.gridOver
+        anchors.left: parent.left
+        anchors.leftMargin: 6
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: 30
+        visible: !GlobalStates.gridOver
+
+        GlassHoverPill {
+            anchors.fill: parent
+            anchors.topMargin: 5
+            anchors.bottomMargin: 5
+            active: workspacesButton.isActive
+            hovered: workspacesBtnHover.hovered
+        }
+
+        Timer {
+            id: workspacesHoverTimer
+            interval: 220
+            repeat: false
+            onTriggered: {
+                if (!workspacesBtnHover.hovered || GlobalStates.gridOver || GlobalStates.screenLocked)
+                    return;
+                GlobalMenu.close();
+                TopPanelManager.close();
+                GlobalStates.workspacesOverviewRequested(true);
+            }
+        }
+
+        HoverHandler {
+            id: workspacesBtnHover
+            onHoveredChanged: {
+                if (hovered)
+                    workspacesHoverTimer.restart();
+                else
+                    workspacesHoverTimer.stop();
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                workspacesHoverTimer.stop();
+                GlobalMenu.close();
+                TopPanelManager.close();
+                GlobalStates.workspacesOverviewRequested(false);
+            }
+        }
+
+        MaterialSymbol {
+            anchors.centerIn: parent
+            text: "grid_view"
+            iconSize: 18
+            color: (workspacesButton.isActive || workspacesBtnHover.hovered) ? Tacit.inkMain : Tacit.inkSec
+        }
+    }
+
     // ---------------------------------------------------------------- wings
     Loader {
         id: leftWing
@@ -877,13 +979,13 @@ Item {
         Behavior on opacity {
             NumberAnimation { duration: Appearance.animationCurves.expressiveFastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveFastEffects }
         }
-        anchors.left: parent.left
-        anchors.leftMargin: 10
+        anchors.left: workspacesButton.right
+        anchors.leftMargin: 4
         width: GlobalMenu.barActive
-            ? Math.max(0, root.width - 20)
-            : Math.max(0, centre.x - 18)
+            ? Math.max(0, root.width - (workspacesButton.x + workspacesButton.width + 14))
+            : Math.max(0, centre.x - (workspacesButton.x + workspacesButton.width + 12))
         anchors.verticalCenter: parent.verticalCenter
-        height: 24
+        height: 28
         sourceComponent: root.leftFor(root.loadedState)
     }
 
@@ -1174,8 +1276,8 @@ Item {
                     readonly property bool isOpen: GlobalMenu.isOpen && GlobalMenu.openMenuId === GlobalMenu.appMenuItem.id
                     readonly property bool isHighlighted: GlobalMenu.barFocused && GlobalMenu.highlightedTopIndex === 0
                     anchors.verticalCenter: parent.verticalCenter
-                    implicitWidth: appContentRow.implicitWidth + 16
-                    implicitHeight: 24
+                    implicitWidth: appContentRow.implicitWidth + 18
+                    implicitHeight: 28
 
                     function syncX() {
                         const pt = appMenuBtn.mapToItem(null, 0, 0);
@@ -1184,15 +1286,10 @@ Item {
                     Component.onCompleted: Qt.callLater(syncX)
                     onXChanged: Qt.callLater(syncX)
 
-                    Rectangle {
+                    GlassHoverPill {
                         anchors.fill: parent
-                        radius: 7
-                        color: (appMenuBtn.isOpen || appMenuBtn.isHighlighted)
-                            ? ColorUtils.transparentize(Tacit.inkMain, 0.84)
-                            : (appBtnMouse.containsMouse ? ColorUtils.transparentize(Tacit.inkMain, 0.90) : "transparent")
-                        Behavior on color {
-                            ColorAnimation { duration: 110 }
-                        }
+                        active: appMenuBtn.isOpen || appMenuBtn.isHighlighted
+                        hovered: appBtnMouse.containsMouse
                     }
 
                     Row {
@@ -1262,8 +1359,8 @@ Item {
                         readonly property bool isHighlighted: GlobalMenu.barFocused && GlobalMenu.highlightedTopIndex === menuBtn.topIndex
 
                         anchors.verticalCenter: parent.verticalCenter
-                        implicitWidth: btnText.implicitWidth + 16
-                        implicitHeight: 24
+                        implicitWidth: btnText.implicitWidth + 18
+                        implicitHeight: 28
 
                         function syncX() {
                             const pt = menuBtn.mapToItem(null, 0, 0);
@@ -1272,15 +1369,10 @@ Item {
                         Component.onCompleted: Qt.callLater(syncX)
                         onXChanged: Qt.callLater(syncX)
 
-                        Rectangle {
+                        GlassHoverPill {
                             anchors.fill: parent
-                            radius: 7
-                            color: (menuBtn.isOpen || menuBtn.isHighlighted)
-                                ? ColorUtils.transparentize(Tacit.inkMain, 0.84)
-                                : (btnMouse.containsMouse ? ColorUtils.transparentize(Tacit.inkMain, 0.90) : "transparent")
-                            Behavior on color {
-                                ColorAnimation { duration: 110 }
-                            }
+                            active: menuBtn.isOpen || menuBtn.isHighlighted
+                            hovered: btnMouse.containsMouse
                         }
 
                         StyledText {

@@ -90,9 +90,6 @@ Singleton {
             list.push({ "id": "open", "label": "Open", "glyph": "open_in_new", "run": () => root.open(path) });
         }
         list.push({ "id": "show", "label": "Show in Files", "glyph": "folder_open", "run": () => root.reveal(path) });
-        // Not a folder: the daemon sends files. Before a phone is connected it leads to the phone's page in Files.
-        if (t.kind !== "folder")
-            list.push({ "id": "phone", "label": PhoneLink.menuWords, "glyph": "smartphone", "run": () => root.toPhone(path) });
         if (!DropShelf.items.includes(path))
             list.push({ "id": "park", "label": "Park on the shelf", "glyph": "stacks", "run": () => DropShelf.addItems(["file://" + encodeURI(path)]) });
         if (t.kind === "image")

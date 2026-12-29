@@ -366,17 +366,17 @@ Singleton {
         property color innerGlow: ColorUtils.transparentize("#ffffff", isDark ? 0.82 : 0.56)
         property color shadow: ColorUtils.transparentize("#000000", isDark ? 0.52 : 0.78)
         property color pillFill: isDark
-            ? ColorUtils.transparentize("#ffffff", 0.91)
-            : ColorUtils.transparentize("#ffffff", 0.58)
+            ? ColorUtils.transparentize("#ffffff", 0.95)
+            : ColorUtils.transparentize("#ffffff", 0.68)
         property color pillFillHover: isDark
-            ? ColorUtils.transparentize("#ffffff", 0.84)
-            : ColorUtils.transparentize("#ffffff", 0.42)
-        property color pillFillActive: ColorUtils.transparentize(isDark ? m3colors.m3primary : "#3b82f6", isDark ? 0.20 : 0.10)
-        property color pillFillActiveHover: ColorUtils.transparentize(isDark ? m3colors.m3primary : "#2563eb", isDark ? 0.10 : 0.04)
+            ? ColorUtils.transparentize("#ffffff", 0.91)
+            : ColorUtils.transparentize("#ffffff", 0.52)
+        property color pillFillActive: ColorUtils.transparentize(isDark ? m3colors.m3primary : "#3b82f6", isDark ? 0.24 : 0.14)
+        property color pillFillActiveHover: ColorUtils.transparentize(isDark ? m3colors.m3primary : "#2563eb", isDark ? 0.16 : 0.08)
         property color pillBorder: isDark
-            ? ColorUtils.transparentize("#ffffff", 0.86)
-            : ColorUtils.transparentize("#ffffff", 0.56)
-        property color pillBorderActive: ColorUtils.transparentize("#ffffff", isDark ? 0.72 : 0.38)
+            ? ColorUtils.transparentize("#ffffff", 0.78)
+            : ColorUtils.transparentize("#ffffff", 0.48)
+        property color pillBorderActive: ColorUtils.transparentize("#ffffff", isDark ? 0.58 : 0.30)
         property color sliderTrack: ColorUtils.transparentize(isDark ? "#ffffff" : "#0f172a", isDark ? 0.86 : 0.80)
         property color sliderFill: isDark ? m3colors.m3primary : "#3b82f6"
         property int panelRadius: 30

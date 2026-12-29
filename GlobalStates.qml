@@ -78,6 +78,9 @@ Singleton {
     // The notification centre is where notifications are read (D2 of the sweep plan: any opening,
     // the corner rest included). The control panel used to mark everything read and hold popups
     // back although it shows no notifications.
+    property bool workspacesHoverOpened: false
+    signal workspacesOverviewRequested(bool fromHover)
+
     onNotificationCenterOpenChanged: {
         if (GlobalStates.notificationCenterOpen)
             Notifications.markAllRead();

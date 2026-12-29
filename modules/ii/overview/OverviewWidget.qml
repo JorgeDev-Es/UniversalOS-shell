@@ -146,12 +146,12 @@ Item {
         visible: !root.bodyHidden
         anchors.top: parent.top
         anchors.topMargin: IslandController.effectiveTopMargin
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.left: parent.left
         floating: Appearance.liquidGlass.enabled
         useCompositorPlugin: Appearance.liquidGlass.enabled && root.visible && !root.bodyHidden && sheet.width > 1 && sheet.height > 1
         compositorId: "shell:overview"
         compositorMonitor: root.screen?.name ?? ""
-        compositorX: (root.monitorData?.x ?? 0) + (root.screenWidth - sheet.width) * 0.5
+        compositorX: (root.monitorData?.x ?? 0) + Math.max(Config.options.island.topMargin, 8)
         compositorY: (root.monitorData?.y ?? 0) + IslandController.effectiveTopMargin
         width: root.closedGeometry.w + (root.fullWidth - root.closedGeometry.w) * root.openness
         height: root.closedGeometry.h + (root.fullHeight - root.closedGeometry.h) * root.openness
@@ -162,36 +162,42 @@ Item {
         // (custom/rules.lua, xray) shows only the wallpaper behind it, never windows.
         color: IslandController.bodyColor
 
-        // The notch's centre, as the notch draws it (IslandHeader: the time alone at the exact middle, the status glyph at
-        // the closed notch's right edge, in the notch's inks), held still and never faded: the sheet grows out of it and
-        // shrinks back into it.
-        Item {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: centreTime.width
-            height: root.stripHeight
-            z: 1
-            StyledText {
-                id: centreTime
-                anchors.verticalCenter: parent.verticalCenter
-                text: DateTime.time
-                font.family: Appearance.font.family.numbers
-                font.pixelSize: 16
-                font.variableAxes: ({ "wght": 500 })
-                font.features: ({ "tnum": 1 })
-                color: IslandController.contentColor
+        // Auto-close when opened via hover and the pointer leaves the overview card
+        property bool hoverArmed: false
+        Timer {
+            id: hoverArmTimer
+            interval: 260
+            repeat: false
+            onTriggered: {
+                sheet.hoverArmed = true;
+                if (GlobalStates.workspacesHoverOpened && !overviewHover.hovered)
+                    overviewHoverCloseTimer.restart();
             }
-            MaterialSymbol {
-                readonly property string glyph: IslandController.ambientGlyph
-                readonly property bool isDot: glyph === "circle"
-                readonly property bool attention: ["fiber_manual_record", "mic", "battery_alert", "circle", "progress_activity", "back_hand", "rate_review"].includes(glyph)
-                x: Math.round(centreTime.width / 2 + root.closedGeometry.w / 2 - 12 - width)
-                anchors.verticalCenter: parent.verticalCenter
-                visible: glyph !== ""
-                text: glyph
-                fill: isDot ? 1 : 0
-                iconSize: isDot ? 8 : 18
-                color: isDot ? Appearance.colors.colPrimary : attention ? Tacit.inkMain : Tacit.inkMeta
+        }
+        Timer {
+            id: overviewHoverCloseTimer
+            interval: 160
+            repeat: false
+            onTriggered: {
+                if (GlobalStates.workspacesHoverOpened && !overviewHover.hovered && !root.closing) {
+                    GlobalStates.workspacesHoverOpened = false;
+                    GlobalStates.overviewOpen = false;
+                }
             }
+        }
+        HoverHandler {
+            id: overviewHover
+            onHoveredChanged: {
+                if (hovered) {
+                    overviewHoverCloseTimer.stop();
+                } else if (sheet.hoverArmed && GlobalStates.workspacesHoverOpened) {
+                    overviewHoverCloseTimer.restart();
+                }
+            }
+        }
+        Component.onCompleted: {
+            if (GlobalStates.workspacesHoverOpened)
+                hoverArmTimer.restart();
         }
 
         // Content is laid out at its final size and fades in as the sheet passes half way. It is cut
@@ -203,7 +209,7 @@ Item {
 
             Item {
                 id: contents
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.left: parent.left
                 width: root.fullWidth
                 height: root.fullHeight
                 opacity: Math.max(0, Math.min(1, (root.openness - 0.4) / 0.4))

@@ -407,7 +407,8 @@ Item {
                 // a window of it hidden by the band: a hollow tick says it is there to come back (under the sand tick
                 // when this is the program you are in)
                 readonly property bool hasHidden: modelData.toplevels.some(t => WindowBand.heldAs(t) === "hidden")
-                readonly property bool named: root.tier === 0 || (root.tier === 1 && pill.open)
+                readonly property bool iconOnly: ["settings", "org.quickshell", "foot", "dev.warp.Warp", "warp-terminal", "kitty"].includes(pill.appId)
+                readonly property bool named: !pill.iconOnly && (root.tier === 0 || (root.tier === 1 && pill.open))
                 readonly property string symbol: root.known[pill.appId]?.symbol ?? ""
                 readonly property bool dragging: root.draggingId === pill.appId
                 // fades where the disc has passed over it
@@ -458,9 +459,55 @@ Item {
                 readonly property bool lit: pill.open && (pill.here || pill.peeked)
                 readonly property color ink: pill.hot ? root.inkHot : pill.lit ? root.inkLit : pill.open ? root.inkOpen : root.inkClosed
                 // closed programs bare, open ones on the wash ("on"), a step brighter where you are or peeked; pointed
-                // at, a closed one in sand — pure frosted washes with no unnecessary white outlines
-                color: pill.hot ? root.colSandWash : pill.lit ? root.colWashLit : pill.open ? root.colWash : "transparent"
-                border.width: 0
+                // at, a closed one in sand — with Liquid Glass rim & curved top/bottom specular sheen
+                color: pill.hot ? root.colSandWash : "transparent"
+                border.width: (pill.hot || pill.lit || pill.open) ? 1 : 0
+                border.color: ColorUtils.transparentize(Tacit.inkMain, pill.hot ? 0.48 : (pill.lit ? 0.56 : 0.74))
+                gradient: (!pill.hot && (pill.lit || pill.open)) ? dockGlassGrad : null
+
+                Gradient {
+                    id: dockGlassGrad
+                    GradientStop { position: 0.0; color: ColorUtils.transparentize(Tacit.inkMain, pill.lit ? 0.78 : 0.86) }
+                    GradientStop { position: 0.45; color: ColorUtils.transparentize(Tacit.inkMain, pill.lit ? 0.94 : 0.96) }
+                    GradientStop { position: 1.0; color: ColorUtils.transparentize(Tacit.inkMain, pill.lit ? 0.87 : 0.92) }
+                }
+
+                // Curved top specular lens highlight
+                Rectangle {
+                    visible: pill.hot || pill.lit || pill.open
+                    anchors.top: parent.top
+                    anchors.topMargin: 1
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: parent.radius * 0.55
+                    anchors.rightMargin: parent.radius * 0.55
+                    height: 1
+                    radius: 0.5
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: "transparent" }
+                        GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, pill.hot ? 0.36 : (pill.lit ? 0.40 : 0.62)) }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
+                }
+                // Soft bottom inner reflection lip
+                Rectangle {
+                    visible: pill.hot || pill.lit || pill.open
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 1
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: parent.radius * 0.7
+                    anchors.rightMargin: parent.radius * 0.7
+                    height: 1
+                    radius: 0.5
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: "transparent" }
+                        GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, pill.hot ? 0.62 : (pill.lit ? 0.68 : 0.80)) }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
+                }
                 opacity: pill.swept
                 // sunk a little while pressed
                 scale: (0.92 + 0.08 * pill.swept) * (pillArea.pressed ? 0.95 : 1) * (pill.taking ? 1.08 : 1)

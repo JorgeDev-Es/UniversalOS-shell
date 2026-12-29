@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Widgets
 import qs
 import qs.services
 import qs.modules.common
@@ -457,7 +458,23 @@ Loader {
             }
 
             HoverHandler {
+                id: menuCardHover
                 onHoveredChanged: menuWindow.mainCardHovered = hovered
+            }
+
+            // Responsive cursor glow clipped to the dropdown card
+            ClippingRectangle {
+                anchors.fill: parent
+                radius: menuCard.radius
+                color: "transparent"
+                visible: Appearance.liquidGlass.enabled
+                CursorGlow {
+                    glowSize: 190
+                    cursorX: menuCardHover.point.position.x
+                    cursorY: menuCardHover.point.position.y
+                    active: menuCardHover.hovered
+                    peakAlpha: Appearance.liquidGlass.isDark ? 0.14 : 0.22
+                }
             }
 
             MenuListContent {

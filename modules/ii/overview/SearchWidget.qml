@@ -959,6 +959,26 @@ Item {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Appearance.liquidGlass.enabled ? 18 : 0
         anchors.horizontalCenter: parent.horizontalCenter
+
+        HoverHandler {
+            id: frameGlowHover
+        }
+
+        // Responsive cursor spotlight illuminating the bottom dock / search palette Liquid Glass
+        ClippingRectangle {
+            anchors.fill: parent
+            z: 0
+            radius: dockGlassBg.cornerRadius
+            color: "transparent"
+            visible: Appearance.liquidGlass.enabled
+            CursorGlow {
+                glowSize: 240
+                cursorX: frameGlowHover.point.position.x
+                cursorY: frameGlowHover.point.position.y
+                active: frameGlowHover.hovered
+                peakAlpha: Appearance.liquidGlass.isDark ? 0.15 : 0.24
+            }
+        }
         // The dock's width, widened into the search's on the notch's quick curve, and back on its close;
         // kept as it is while the shape slides away (it jumped to the search's width as the dock left)
         property real shapeWidth: root.paletteWidth
@@ -1034,9 +1054,55 @@ Item {
                 width: resultsList.width - 20
                 y: -(Math.max(0, root.chosen) + 1) * root.rowHeight
                 height: root.rowHeight
-                radius: Appearance.liquidGlass.enabled ? 18 : 17
-                color: root.colWash
-                border.width: 0
+                radius: Appearance.liquidGlass.enabled ? height / 2 : 17
+                color: Appearance.liquidGlass.enabled ? "transparent" : root.colWash
+                border.width: Appearance.liquidGlass.enabled ? 1 : 0
+                border.color: ColorUtils.transparentize(Tacit.inkMain, 0.56)
+                gradient: Appearance.liquidGlass.enabled ? glassRowGrad : null
+
+                Gradient {
+                    id: glassRowGrad
+                    GradientStop { position: 0.0; color: ColorUtils.transparentize(Tacit.inkMain, 0.78) }
+                    GradientStop { position: 0.42; color: ColorUtils.transparentize(Tacit.inkMain, 0.94) }
+                    GradientStop { position: 1.0; color: ColorUtils.transparentize(Tacit.inkMain, 0.87) }
+                }
+
+                // Top specular lens highlight
+                Rectangle {
+                    visible: Appearance.liquidGlass.enabled
+                    anchors.top: parent.top
+                    anchors.topMargin: 1
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: parent.radius * 0.7
+                    anchors.rightMargin: parent.radius * 0.7
+                    height: 1
+                    radius: 0.5
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: "transparent" }
+                        GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, 0.38) }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
+                }
+                // Soft bottom inner reflection lip
+                Rectangle {
+                    visible: Appearance.liquidGlass.enabled
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 1
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: parent.radius * 0.8
+                    anchors.rightMargin: parent.radius * 0.8
+                    height: 1
+                    radius: 0.5
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: "transparent" }
+                        GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, 0.68) }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
+                }
                 // the short emphasized curve: an arrow held down hops row after row
                 Behavior on y {
                     enabled: root.settled && !root.rowsChanging

@@ -117,7 +117,7 @@ Item {
     readonly property real targetWidth: root.open
         ? root.activeSpec.width
         : (root.menuShrunk && GlobalMenu.actionBarWidth > 0
-            ? Math.min(root.restingWidth, Math.max(120, GlobalMenu.actionBarWidth + 20))
+            ? Math.min(root.restingWidth, Math.max(150, GlobalMenu.actionBarWidth + 52))
             : root.restingWidth)
     readonly property real promptHeight: root.peekShowing && root.headerState === "notAnswering" ? 108 : 0
     readonly property real targetHeight: root.open ? root.activeSpec.height : (root.barHeight + root.promptHeight)
@@ -340,6 +340,15 @@ Item {
         anchors.fill: parent
         color: "transparent"
         radius: root.radius
+
+        // Responsive cursor spotlight that softly illuminates the Liquid Glass around the pointer
+        CursorGlow {
+            z: 0
+            glowSize: 220
+            cursorX: morphHover.point.position.x
+            cursorY: morphHover.point.position.y
+            active: morphHover.hovered && !GlobalStates.gridOver
+        }
 
         Loader {
             id: sandLayer
