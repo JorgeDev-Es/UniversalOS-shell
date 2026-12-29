@@ -36,7 +36,8 @@ Item {
         font.family: Appearance.font.family.numbers
         font.pixelSize: 16
         // Medium: the owner's pick (2026-09-30) over the shared 450
-        font.variableAxes: ({ "wght": 500 })
+        font.weight: Font.DemiBold
+        font.variableAxes: ({ "wght": 600 })
         font.features: ({ "tnum": 1 })
         color: clock.back ? Tacit.inkMeta : Tacit.inkMain
         Behavior on color {

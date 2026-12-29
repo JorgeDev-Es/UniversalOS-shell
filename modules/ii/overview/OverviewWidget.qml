@@ -20,6 +20,7 @@ import "SwitcherCaption.js" as SwitcherCaption
 Item {
     id: root
     required property var screen
+    property bool embedded: false
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(screen)
     // Clamp to avoid lock-screen temp workspace (2147483647 - N) leaking into UI
     readonly property int effectiveActiveWorkspaceId: Math.max(1, Math.min(100, monitor?.activeWorkspace?.id ?? 1))
@@ -138,18 +139,17 @@ Item {
 
     readonly property var closedGeometry: IslandController.geometryFor("idle")
 
-    implicitWidth: root.fullWidth + 2 * root.fillet
-    implicitHeight: root.fullHeight + IslandController.effectiveTopMargin
+    implicitWidth: root.embedded ? root.fullWidth : (root.fullWidth + 2 * root.fillet)
+    implicitHeight: root.embedded ? root.fullHeight : (root.fullHeight + IslandController.effectiveTopMargin)
 
-    // Auto-close when opened via hover and the pointer leaves the overview card
-    // (only armed once the open animation has settled so Wayland surface handoff never closes it prematurely).
+    // Auto-close when opened via hover and the pointer leaves the overview card (standalone mode only).
     property bool pointerSeen: false
     Timer {
         id: overviewHoverCloseTimer
         interval: 160
         repeat: false
         onTriggered: {
-            if (GlobalStates.workspacesHoverOpened && !overviewHover.hovered && !root.closing && root.openness >= 0.95) {
+            if (!root.embedded && GlobalStates.workspacesHoverOpened && !overviewHover.hovered && !root.closing && root.openness >= 0.95) {
                 GlobalStates.workspacesHoverOpened = false;
                 GlobalStates.overviewOpen = false;
             }
@@ -157,6 +157,7 @@ Item {
     }
     HoverHandler {
         id: overviewHover
+        enabled: !root.embedded
         onHoveredChanged: {
             if (hovered) {
                 root.pointerSeen = true;
@@ -167,40 +168,43 @@ Item {
         }
     }
 
-    DockedRect {
+    Item {
         id: sheet
         visible: !root.bodyHidden
         anchors.top: parent.top
-        anchors.topMargin: IslandController.effectiveTopMargin
+        anchors.topMargin: root.embedded ? 0 : IslandController.effectiveTopMargin
         anchors.left: parent.left
-        floating: Appearance.liquidGlass.enabled
-        useCompositorPlugin: Appearance.liquidGlass.enabled && root.visible && !root.bodyHidden && sheet.width > 1 && sheet.height > 1
-        compositorId: "shell:overview"
-        compositorMonitor: root.screen?.name ?? ""
-        compositorX: (root.monitorData?.x ?? 0) + Math.max(Config.options.island.topMargin, 8)
-        compositorY: (root.monitorData?.y ?? 0) + IslandController.effectiveTopMargin
-        width: root.closedGeometry.w + (root.fullWidth - root.closedGeometry.w) * root.openness
-        height: root.closedGeometry.h + (root.fullHeight - root.closedGeometry.h) * root.openness
-        edge: "top"
-        cornerRadius: root.closedGeometry.r + (root.openRadius - root.closedGeometry.r) * root.openness
-        fillet: root.fillet
-        // It grows out of the notch, so it is the notch's body: the same frost. The layer's blur
-        // (custom/rules.lua, xray) shows only the wallpaper behind it, never windows.
-        color: IslandController.bodyColor
+        width: root.embedded ? root.fullWidth : (root.closedGeometry.w + (root.fullWidth - root.closedGeometry.w) * root.openness)
+        height: root.embedded ? root.fullHeight : (root.closedGeometry.h + (root.fullHeight - root.closedGeometry.h) * root.openness)
+
+        DockedRect {
+            anchors.fill: parent
+            visible: !root.embedded && !root.bodyHidden
+            floating: Appearance.liquidGlass.enabled
+            useCompositorPlugin: !root.embedded && Appearance.liquidGlass.enabled && root.visible && !root.bodyHidden && sheet.width > 1 && sheet.height > 1
+            compositorId: "shell:overview"
+            compositorMonitor: root.screen?.name ?? ""
+            compositorX: (root.monitorData?.x ?? 0) + Math.max(Config.options.island.topMargin, 8)
+            compositorY: (root.monitorData?.y ?? 0) + IslandController.effectiveTopMargin
+            edge: "top"
+            cornerRadius: root.closedGeometry.r + (root.openRadius - root.closedGeometry.r) * root.openness
+            fillet: root.fillet
+            color: IslandController.bodyColor
+        }
 
         // Content is laid out at its final size and fades in as the sheet passes half way. It is cut
         // to the sheet only while the sheet grows, so a dragged tile is never cut afterwards.
         Item {
             id: viewport
             anchors.fill: parent
-            clip: openAnimation.running
+            clip: !root.embedded && openAnimation.running
 
             Item {
                 id: contents
                 anchors.left: parent.left
                 width: root.fullWidth
                 height: root.fullHeight
-                opacity: Math.max(0, Math.min(1, (root.openness - 0.4) / 0.4))
+                opacity: root.embedded ? 1 : Math.max(0, Math.min(1, (root.openness - 0.4) / 0.4))
 
                 MaterialSymbol {
                     anchors.left: parent.left
@@ -252,10 +256,14 @@ Item {
 
                                 implicitWidth: root.workspaceImplicitWidth
                                 implicitHeight: root.workspaceImplicitHeight
-                                radius: Appearance.rounding.small
-                                color: hoveredWhileDragging ? Appearance.m3colors.m3surfaceContainerHigh : Appearance.m3colors.m3surfaceContainerLow
-                                border.width: 2
-                                border.color: hoveredWhileDragging ? Appearance.colors.colSecondary : "transparent"
+                                radius: Appearance.liquidGlass.enabled ? 16 : Appearance.rounding.small
+                                color: hoveredWhileDragging
+                                    ? (Appearance.liquidGlass.enabled ? Appearance.liquidGlass.pillFillHover : Appearance.m3colors.m3surfaceContainerHigh)
+                                    : (Appearance.liquidGlass.enabled ? Appearance.liquidGlass.pillFill : Appearance.m3colors.m3surfaceContainerLow)
+                                border.width: hoveredWhileDragging ? 2 : (Appearance.liquidGlass.enabled ? 1 : 0)
+                                border.color: hoveredWhileDragging
+                                    ? Appearance.colors.colSecondary
+                                    : (Appearance.liquidGlass.enabled ? Appearance.liquidGlass.pillBorder : "transparent")
 
                                 MouseArea {
                                     id: workspaceArea
@@ -264,6 +272,7 @@ Item {
                                     onPressed: {
                                         if (root.draggingTargetWorkspace === -1) {
                                             GlobalStates.overviewOpen = false
+                                            TopPanelManager.close()
                                             Hyprland.dispatch(`hl.dsp.focus({ workspace = ${workspace.workspaceValue} })`)
                                         }
                                     }

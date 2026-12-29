@@ -7,7 +7,8 @@ StyledText {
     property bool point: false
     font.family: Appearance.font.family.numbers
     font.pixelSize: 16
-    font.variableAxes: ({ "wght": point ? 560 : 500 })
+    font.weight: Font.DemiBold
+    font.variableAxes: ({ "wght": 600 })
     font.features: ({ "tnum": 1 })
     color: point ? Tacit.inkMain : Tacit.inkMeta
 }

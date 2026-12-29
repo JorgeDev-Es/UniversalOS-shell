@@ -89,6 +89,11 @@ Singleton {
         root.keyboard = Boolean(withKeyboard);
         root.activePanel = panelId;
 
+        if (GlobalStates.overviewOpen) {
+            GlobalStates.workspacesHoverOpened = false;
+            GlobalStates.overviewOpen = false;
+        }
+
         if (panelId === "control") {
             if (!GlobalStates.sidebarRightOpen)
                 GlobalStates.sidebarRightOpen = true;

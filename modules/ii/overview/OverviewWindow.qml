@@ -94,7 +94,7 @@ Item { // Window
     ScreencopyView {
         id: windowPreview
         anchors.fill: parent
-        captureSource: GlobalStates.overviewOpen || GlobalStates.gridOver ? root.toplevel : null
+        captureSource: (GlobalStates.overviewOpen || GlobalStates.gridOver || TopPanelManager.activePanel === "workspaces") ? root.toplevel : null
         // still while the sheet grows or shrinks: a live copy of every window each frame made the
         // motion stutter; the frame it holds is the window as it was when the sheet opened
         live: root.sheetSettled

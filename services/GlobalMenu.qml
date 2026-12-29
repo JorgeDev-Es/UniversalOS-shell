@@ -689,6 +689,11 @@ Singleton {
     function focusBar() {
         if (!root.enabled)
             return;
+        if (GlobalStates.overviewOpen) {
+            GlobalStates.workspacesHoverOpened = false;
+            GlobalStates.overviewOpen = false;
+        }
+        TopPanelManager.close();
         root.barFocused = true;
         // Like VS Code Alt: focus the first menu item (File) when present, otherwise App
         root.highlightedTopIndex = root.allTopItems.length > 1 ? 1 : 0;

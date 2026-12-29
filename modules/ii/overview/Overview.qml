@@ -160,6 +160,8 @@ Scope {
         overviewScope.paletteAlive = false;
         overviewScope.dockShown = false;
         overviewScope.prefixMode = "";
+        TopPanelManager.close();
+        GlobalMenu.close();
         searchWidget.cancelSearch();
         overviewScope.moveToFocusedScreen();
         overviewScope.gridRequested = true;
@@ -221,6 +223,8 @@ Scope {
         overviewScope.paletteAlive = false;
         overviewScope.dockShown = false;
         overviewScope.prefixMode = "";
+        TopPanelManager.close();
+        GlobalMenu.close();
         searchWidget.cancelSearch();
         overviewScope.moveToFocusedScreen();
         overviewScope.gridRequested = true;
@@ -322,7 +326,13 @@ Scope {
                     // the palette is back in the edge (onClosed below).
                     if (!overviewScope.paletteAlive)
                         searchWidget.cancelSearch();
-                    GlobalFocusGrab.dismiss();
+                    if (TopPanelManager.isOpen) {
+                        overviewScope.gridAlive = false;
+                        overviewScope.sheetHome = false;
+                        GlobalFocusGrab.removeDismissable(panelWindow);
+                    } else {
+                        GlobalFocusGrab.dismiss();
+                    }
                     // the dock Super raised goes with it
                     if (overviewScope.dockByKeys) {
                         overviewScope.dockByKeys = false;
@@ -680,6 +690,10 @@ Scope {
         description: "Toggles overview on press"
 
         onPressed: {
+            if ((Config.options.island.enable ?? false) && !overviewScope.switching) {
+                TopPanelManager.toggle("workspaces", null, false);
+                return;
+            }
             GlobalStates.workspacesHoverOpened = false;
             overviewScope.openWorkspaces();
         }

@@ -464,7 +464,7 @@ Item {
                 text: mediaTrigger.shownTitle
                 font.family: Appearance.font.family.main
                 font.pixelSize: 13
-                font.weight: Font.Medium
+                font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 maximumLineCount: 1
                 color: MprisController.isPlaying ? Tacit.inkMain : Tacit.inkSec
@@ -648,7 +648,7 @@ Item {
                     font.family: Appearance.font.family.title
                     font.variableAxes: Appearance.font.variableAxes.title
                     font.pixelSize: 15
-                    font.weight: Font.Medium
+                    font.weight: Font.DemiBold
                     color: IslandController.contentColor
                     opacity: 1
                     transform: Translate { id: uRise; y: 0 }
@@ -724,7 +724,8 @@ Item {
                 leftPadding: 8
                 font.family: Appearance.font.family.numbers
                 font.pixelSize: 16
-                font.variableAxes: ({ "wght": 500 })
+                font.weight: Font.DemiBold
+                font.variableAxes: ({ "wght": 600 })
                 font.features: ({ "tnum": 1 })
                 color: Tacit.inkMain
             }
@@ -867,6 +868,7 @@ Item {
                 text: `· ${inlineNotifBanner.body}`
                 font.family: Appearance.font.family.main
                 font.pixelSize: 13
+                font.weight: Font.DemiBold
                 color: Tacit.inkSec
                 elide: Text.ElideRight
                 maximumLineCount: 1
@@ -1103,9 +1105,10 @@ Item {
     }
 
     // ---------------------------------------------------------------- workspaces overview button (left of action bar)
+    // Hovering (300ms) or clicking morphs the top bar into the "workspaces" panel on the left (Super + Tab).
     Item {
         id: workspacesButton
-        readonly property bool isActive: GlobalStates.gridOver
+        readonly property bool isActive: TopPanelManager.activePanel === "workspaces"
         anchors.left: parent.left
         anchors.leftMargin: 4
         anchors.top: parent.top
@@ -1118,42 +1121,29 @@ Item {
             anchors.topMargin: 5
             anchors.bottomMargin: 5
             active: workspacesButton.isActive
-            hovered: workspacesBtnMouse.containsMouse
+            hovered: workspacesBtnHover.hovered
         }
 
-        Timer {
-            id: workspacesHoverTimer
-            interval: 220
-            repeat: false
-            onTriggered: {
-                if (!workspacesBtnMouse.containsMouse || GlobalStates.gridOver || GlobalStates.screenLocked)
-                    return;
-                GlobalMenu.close();
-                TopPanelManager.close();
-                GlobalStates.workspacesOverviewRequested(true);
-            }
+        HoverHandler {
+            id: workspacesBtnHover
+            onHoveredChanged: TopPanelManager.setTriggerHovered("workspaces", hovered, root.screenData)
+        }
+        Component.onDestruction: {
+            if (workspacesBtnHover.hovered)
+                TopPanelManager.setTriggerHovered("workspaces", false, root.screenData);
         }
 
         MouseArea {
-            id: workspacesBtnMouse
             anchors.fill: parent
-            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onEntered: workspacesHoverTimer.restart()
-            onExited: workspacesHoverTimer.stop()
-            onClicked: {
-                workspacesHoverTimer.stop();
-                GlobalMenu.close();
-                TopPanelManager.close();
-                GlobalStates.workspacesOverviewRequested(false);
-            }
+            onClicked: TopPanelManager.toggle("workspaces", root.screenData, false)
         }
 
         MaterialSymbol {
             anchors.centerIn: parent
             text: "grid_view"
             iconSize: 18
-            color: (workspacesButton.isActive || workspacesBtnMouse.containsMouse) ? Tacit.inkMain : Tacit.inkSec
+            color: (workspacesButton.isActive || workspacesBtnHover.hovered) ? Tacit.inkMain : Tacit.inkSec
         }
     }
 
@@ -1332,6 +1322,8 @@ Item {
     component WingText: StyledText {
         font.family: Appearance.font.family.condensed
         font.pixelSize: 15
+        font.weight: Font.DemiBold
+        font.variableAxes: ({ "wght": 600 })
         elide: Text.ElideRight
         maximumLineCount: 1   // a wing is one line
         color: IslandController.contentColor
@@ -1567,7 +1559,7 @@ Item {
                             text: menuBtn.modelData?.label ?? ""
                             font.family: Appearance.font.family.main
                             font.pixelSize: 13
-                            font.weight: (menuBtn.isOpen || menuBtn.isHighlighted) ? Font.Medium : Font.Normal
+                            font.weight: Font.DemiBold
                             color: (menuBtn.isOpen || menuBtn.isHighlighted || btnMouse.containsMouse) ? Tacit.inkMain : Tacit.inkSec
                             maximumLineCount: 1
                         }

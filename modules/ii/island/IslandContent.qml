@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Widgets
 import UniversalOS.Kit
 import qs
@@ -9,6 +10,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.ii.sidebarRight
+import qs.modules.ii.overview
 
 /**
  * Unified morphing Liquid Glass top bar.
@@ -66,6 +68,13 @@ Item {
     function specFor(panelId) {
         const lg = Appearance.liquidGlass.enabled;
         switch (panelId) {
+        case "workspaces":
+            return {
+                align: "left",
+                width: Math.min(workspacesLoader.item?.implicitWidth ?? 520, root.restingWidth),
+                height: Math.min(workspacesLoader.item?.implicitHeight ?? 260, root.controlMaxHeight),
+                radius: lg ? 38 : 30
+            };
         case "center":
             return {
                 align: "center",
@@ -203,6 +212,18 @@ Item {
         }
         if (root.activePanel === "center")
             centerSheet.handleKey(event);
+        else if (root.activePanel === "workspaces") {
+            if (event.key === Qt.Key_Left) {
+                Hyprland.dispatch('hl.dsp.focus({workspace = "r-1"})');
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Right) {
+                Hyprland.dispatch('hl.dsp.focus({workspace = "r+1"})');
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                TopPanelManager.close();
+                event.accepted = true;
+            }
+        }
     }
 
     // Parent HoverHandler keeps hover true over every child button/slider inside the morphed panel
@@ -443,6 +464,18 @@ Item {
                 anchors.fill: parent
                 visible: root.shownPanel === "media"
                 active: (root.open || panelHolder.opacity > 0.01) && root.shownPanel === "media"
+            }
+
+            // Panel "workspaces" (Super + Tab / top-left grid_view button)
+            Loader {
+                id: workspacesLoader
+                anchors.fill: parent
+                visible: root.shownPanel === "workspaces"
+                active: root.settled || ((root.open || panelHolder.opacity > 0.01) && root.shownPanel === "workspaces")
+                sourceComponent: OverviewWidget {
+                    embedded: true
+                    screen: root.screenData
+                }
             }
         }
 
