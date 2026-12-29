@@ -410,9 +410,6 @@ Item {
         Item {
             id: panelHolder
             anchors.fill: parent
-            anchors.topMargin: (root.shownPanel === "control" || root.shownPanel === "notifications")
-                ? 42
-                : (root.shownPanel === "media" ? 38 : 0)
             opacity: root.open ? 1 : 0
             scale: root.open ? 1 : 0.88
             transformOrigin: Item.Top
@@ -444,6 +441,7 @@ Item {
             Loader {
                 id: controlLoader
                 anchors.fill: parent
+                anchors.topMargin: 42
                 opacity: root.shownPanel === "control" ? 1 : 0
                 visible: opacity > 0.01
                 enabled: root.shownPanel === "control"
@@ -464,6 +462,7 @@ Item {
             IslandNotificationsSheet {
                 id: notifSheet
                 anchors.fill: parent
+                anchors.topMargin: 42
                 maxHeight: Math.min(root.controlMaxHeight, Math.round(root.screenH * 0.58))
                 opacity: root.shownPanel === "notifications" ? 1 : 0
                 visible: opacity > 0.01
@@ -475,6 +474,7 @@ Item {
             IslandMediaSheet {
                 id: mediaSheet
                 anchors.fill: parent
+                anchors.topMargin: 38
                 opacity: root.shownPanel === "media" ? 1 : 0
                 visible: opacity > 0.01
                 enabled: root.shownPanel === "media"
