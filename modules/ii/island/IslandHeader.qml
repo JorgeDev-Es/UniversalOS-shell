@@ -802,10 +802,12 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onEntered: {
-                            if (GlobalMenu.isOpen) {
-                                const pt = appMenuBtn.mapToItem(null, 0, 0);
-                                GlobalMenu.switchTopMenu(GlobalMenu.appMenuItem, pt.x, root.screenData);
-                            }
+                            const pt = appMenuBtn.mapToItem(null, 0, 0);
+                            GlobalMenu.hoverTopMenu(GlobalMenu.appMenuItem, pt.x, root.screenData);
+                        }
+                        onExited: {
+                            if (!GlobalMenu.isOpen)
+                                GlobalMenu.cancelHoverOpen();
                         }
                         onClicked: {
                             const pt = appMenuBtn.mapToItem(null, 0, 0);
@@ -864,10 +866,12 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onEntered: {
-                                if (GlobalMenu.isOpen) {
-                                    const pt = menuBtn.mapToItem(null, 0, 0);
-                                    GlobalMenu.switchTopMenu(menuBtn.modelData, pt.x, root.screenData);
-                                }
+                                const pt = menuBtn.mapToItem(null, 0, 0);
+                                GlobalMenu.hoverTopMenu(menuBtn.modelData, pt.x, root.screenData);
+                            }
+                            onExited: {
+                                if (!GlobalMenu.isOpen)
+                                    GlobalMenu.cancelHoverOpen();
                             }
                             onClicked: {
                                 const pt = menuBtn.mapToItem(null, 0, 0);

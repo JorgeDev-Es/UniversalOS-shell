@@ -52,7 +52,14 @@ Loader {
         }
 
         Component.onCompleted: GlobalFocusGrab.addDismissable(menuWindow)
-        Component.onDestruction: GlobalFocusGrab.removeDismissable(menuWindow)
+        Component.onDestruction: {
+            GlobalFocusGrab.removeDismissable(menuWindow);
+            GlobalMenu.dropdownHovered = false;
+        }
+        property bool mainCardHovered: false
+        property bool subCardHovered: false
+        onMainCardHoveredChanged: GlobalMenu.dropdownHovered = menuWindow.mainCardHovered || menuWindow.subCardHovered
+        onSubCardHoveredChanged: GlobalMenu.dropdownHovered = menuWindow.mainCardHovered || menuWindow.subCardHovered
         Connections {
             target: GlobalFocusGrab
             function onDismissed() {
@@ -449,6 +456,10 @@ Loader {
                 acceptedButtons: Qt.AllButtons
             }
 
+            HoverHandler {
+                onHoveredChanged: menuWindow.mainCardHovered = hovered
+            }
+
             MenuListContent {
                 id: mainList
                 anchors.fill: parent
@@ -509,6 +520,7 @@ Loader {
 
             HoverHandler {
                 onHoveredChanged: {
+                    menuWindow.subCardHovered = hovered;
                     if (hovered)
                         submenuCloseTimer.stop();
                     else

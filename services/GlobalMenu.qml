@@ -31,20 +31,27 @@ Singleton {
     readonly property int focusedPid: root.focusedWindow?.pid ?? 0
     readonly property string focusedClass: String(root.focusedWindow?.class || root.focusedWindow?.initialClass || "")
 
-    // Lookup matching entry in customConfig.apps (supports object { name, icon, menus } or plain menu array)
-    readonly property var customAppEntry: {
+    // Lookup matching entry key in customConfig.apps
+    readonly property string customAppKey: {
         if (!root.customConfig || !root.customConfig.apps)
-            return null;
+            return "";
         const cls = root.focusedClass.trim().toLowerCase();
         if (cls.length === 0)
-            return null;
+            return "";
         const apps = root.customConfig.apps;
         for (const key in apps) {
             const k = key.toLowerCase();
             if (cls === k || cls.includes(k))
-                return apps[key];
+                return key;
         }
-        return null;
+        return "";
+    }
+
+    // Lookup matching entry in customConfig.apps (supports object { name, icon, keybindings, menus } or plain menu array)
+    readonly property var customAppEntry: {
+        if (root.customAppKey.length === 0 || !root.customConfig?.apps)
+            return null;
+        return root.customConfig.apps[root.customAppKey] ?? null;
     }
 
     readonly property var customDesktopEntry: {
@@ -146,6 +153,7 @@ Singleton {
     function normalizeConfigMenus(list) {
         if (!Array.isArray(list))
             return [];
+        const overrides = root.keybindingOverrides[root.customAppKey] ?? null;
         let nextId = -1000;
         return list.map(menu => ({
             id: nextId--,
@@ -157,15 +165,22 @@ Singleton {
             children: (Array.isArray(menu.items) ? menu.items : []).map(it => {
                 if (it.separator)
                     return { id: nextId--, label: "", enabled: false, separator: true, hasSubmenu: false };
+                const ov = (overrides && typeof it.command === "string" && it.command.length > 0)
+                    ? (overrides[it.command] ?? null)
+                    : null;
                 const base = {
                     id: nextId--,
                     label: String(it.label ?? ""),
                     enabled: it.enabled !== false,
                     separator: false,
                     hasSubmenu: false,
-                    shortcut: String(it.shortcut ?? "")
+                    shortcut: ov?.shortcut ? String(ov.shortcut) : String(it.shortcut ?? ""),
+                    command: typeof it.command === "string" ? it.command : ""
                 };
-                if (Array.isArray(it.wtype) && it.wtype.length > 0) {
+                if (ov && Array.isArray(ov.wtype) && ov.wtype.length > 0) {
+                    base.builtin = "wtype";
+                    base.args = ov.wtype;
+                } else if (Array.isArray(it.wtype) && it.wtype.length > 0) {
                     base.builtin = "wtype";
                     base.args = it.wtype;
                 } else if (typeof it.hypr === "string" && it.hypr.length > 0) {
@@ -320,9 +335,181 @@ Singleton {
     property var submenuCache: ({})
     property var topButtonPositions: ({})
 
+    // Allow hover-to-open ONLY when moving the pointer to the top bar cannot accidentally
+    // switch focus to another window (empty desktop, maximized/fullscreen window, or single window in workspace).
+    readonly property bool canHoverOpen: {
+        if (!root.enabled)
+            return false;
+        const win = root.focusedWindow;
+        if (!win)
+            return true;
+        if (Number(win.fullscreen ?? 0) > 0)
+            return true;
+        const wsId = win.workspace?.id ?? HyprlandData.activeWorkspace?.id ?? -1;
+        if (wsId < 0)
+            return false;
+        const visibleCount = HyprlandData.windowList.filter(w =>
+            w && w.workspace?.id === wsId && w.mapped !== false && !w.hidden
+        ).length;
+        return visibleCount <= 1;
+    }
+
     // True while the pointer is over the global menu strip in the notch header,
     // preventing the Dynamic Island hover-expand from firing over menu items.
     property bool barHovered: false
+    property bool dropdownHovered: false
+    property bool hoverOpened: false
+    property var pendingHoverItem: null
+    property real pendingHoverX: 0
+    property ShellScreen pendingHoverScreen: null
+
+    Timer {
+        id: hoverOpenTimer
+        interval: 120
+        repeat: false
+        onTriggered: {
+            if (!root.barHovered || !root.pendingHoverItem || !root.canHoverOpen)
+                return;
+            const item = root.pendingHoverItem;
+            root.openScreen = root.pendingHoverScreen;
+            root.openMenuX = root.pendingHoverX;
+            root.openMenuId = item.id;
+            root.barFocused = true;
+            root.hoverOpened = true;
+            root.highlightedTopIndex = root.indexForMenuId(item.id);
+            root.openMenuItems = root.submenuCache[String(item.id)] ?? item.children ?? [];
+            if (!item.isBuiltin && root.protocol === "dbusmenu")
+                root.send({ cmd: "aboutToShow", id: item.id });
+            else if (item.isBuiltin)
+                root.loadKeybindingsForCurrentApp();
+        }
+    }
+
+    Timer {
+        id: hoverCloseTimer
+        interval: 280
+        repeat: false
+        onTriggered: {
+            if (root.hoverOpened && !root.barHovered && !root.dropdownHovered)
+                root.close();
+        }
+    }
+
+    onBarHoveredChanged: {
+        if (root.barHovered) {
+            hoverCloseTimer.stop();
+        } else {
+            hoverOpenTimer.stop();
+            if (root.hoverOpened && !root.dropdownHovered)
+                hoverCloseTimer.restart();
+        }
+    }
+
+    onDropdownHoveredChanged: {
+        if (root.dropdownHovered) {
+            hoverCloseTimer.stop();
+        } else if (root.hoverOpened && !root.barHovered) {
+            hoverCloseTimer.restart();
+        }
+    }
+
+    // Lazy per-app keybindings cache (read ONLY when opening a submenu; falls back to defaults on error)
+    property var keybindingOverrides: ({})
+    property string loadingKeybindingsFor: ""
+
+    Process {
+        id: keybindingsProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const appKey = root.loadingKeybindingsFor;
+                if (!appKey)
+                    return;
+                let parsed = {};
+                const raw = text.trim();
+                if (raw.length > 0) {
+                    try {
+                        parsed = JSON.parse(raw);
+                    } catch (e) {
+                        parsed = {};
+                    }
+                }
+                const next = Object.assign({}, root.keybindingOverrides);
+                next[appKey] = parsed;
+                root.keybindingOverrides = next;
+                // Refresh currently open submenu if it belongs to this app
+                if (root.isOpen && root.customAppKey === appKey) {
+                    const current = root.allTopItems.find(it => it && it.id === root.openMenuId);
+                    if (current)
+                        root.openMenuItems = root.submenuCache[String(current.id)] ?? current.children ?? [];
+                }
+            }
+        }
+    }
+
+    function loadKeybindingsForCurrentApp() {
+        const appKey = root.customAppKey;
+        const entry = root.customAppEntry;
+        if (!appKey || !entry || Array.isArray(entry) || !entry.keybindings)
+            return;
+        const filePath = String(entry.keybindings.file ?? "").trim();
+        if (filePath.length === 0)
+            return;
+        const fmt = String(entry.keybindings.format ?? "vscode").trim().toLowerCase();
+        root.loadingKeybindingsFor = appKey;
+        keybindingsProc.running = false;
+        keybindingsProc.command = [
+            "python3", "-c",
+            [
+                "import json, os, re, sys",
+                "path = os.path.expanduser(sys.argv[1])",
+                "fmt = sys.argv[2]",
+                "if not os.path.isfile(path): print('{}'); raise SystemExit(0)",
+                "try:",
+                "    raw = open(path, 'r', encoding='utf-8').read()",
+                "    raw = re.sub(r'//[^\\n]*', '', raw)",
+                "    raw = re.sub(r'/\\*.*?\\*/', '', raw, flags=re.S)",
+                "    raw = re.sub(r',(\\s*[}\\]])', r'\\1', raw)",
+                "    data = json.loads(raw)",
+                "except Exception:",
+                "    print('{}'); raise SystemExit(0)",
+                "mod_disp = {'ctrl': 'Ctrl', 'control': 'Ctrl', 'shift': 'Shift', 'alt': 'Alt', 'meta': 'Super', 'super': 'Super', 'cmd': 'Super'}",
+                "mod_wtype = {'ctrl': 'ctrl', 'control': 'ctrl', 'shift': 'shift', 'alt': 'alt', 'meta': 'logo', 'super': 'logo', 'cmd': 'logo'}",
+                "key_wtype = {'`': 'grave', '=': 'equal', '-': 'minus', '+': 'plus', '\\\\': 'backslash', ',': 'comma', '.': 'period', '/': 'slash', ';': 'semicolon', \"'\": 'apostrophe', '[': 'bracketleft', ']': 'bracketright', 'enter': 'Return', 'escape': 'Escape', 'esc': 'Escape', 'tab': 'Tab', 'space': 'space', 'backspace': 'BackSpace', 'delete': 'Delete', 'left': 'Left', 'right': 'Right', 'up': 'Up', 'down': 'Down', 'home': 'Home', 'end': 'End', 'pageup': 'Prior', 'pagedown': 'Next'}",
+                "def convert(combo):",
+                "    if not isinstance(combo, str) or not combo.strip(): return None",
+                "    parts = [p.strip() for p in combo.strip().split()[0].split('+') if p.strip()]",
+                "    if not parts: return None",
+                "    mods, key = [], parts[-1]",
+                "    for p in parts[:-1]:",
+                "        pl = p.lower()",
+                "        if pl in mod_wtype: mods.append(pl)",
+                "    disp = '+'.join([mod_disp[m] for m in mods] + [key.upper() if len(key) == 1 else key.capitalize()])",
+                "    args = []",
+                "    for m in mods: args += ['-M', mod_wtype[m]]",
+                "    kl = key.lower()",
+                "    args += ['-k', key_wtype.get(kl, kl if len(kl) == 1 else key)]",
+                "    for m in reversed(mods): args += ['-m', mod_wtype[m]]",
+                "    return {'shortcut': disp, 'wtype': args}",
+                "out = {}",
+                "if fmt == 'vscode' and isinstance(data, list):",
+                "    for row in data:",
+                "        if not isinstance(row, dict): continue",
+                "        cmd = str(row.get('command', '')).strip()",
+                "        key = str(row.get('key', '')).strip()",
+                "        if not cmd or cmd.startswith('-') or not key: continue",
+                "        c = convert(key)",
+                "        if c: out[cmd] = c",
+                "elif fmt == 'map' and isinstance(data, dict):",
+                "    for cmd, key in data.items():",
+                "        c = convert(str(key))",
+                "        if c: out[str(cmd)] = c",
+                "print(json.dumps(out))"
+            ].join("\n"),
+            filePath,
+            fmt
+        ];
+        keybindingsProc.running = true;
+    }
 
     // Optional user config loader (~/.config/illogical-impulse/global-menu.json)
     Process {
@@ -448,6 +635,8 @@ Singleton {
         root.openMenuItems = root.submenuCache[String(item.id)] ?? item.children ?? [];
         if (!item.isBuiltin && root.protocol === "dbusmenu")
             root.send({ cmd: "aboutToShow", id: item.id });
+        else if (item.isBuiltin)
+            root.loadKeybindingsForCurrentApp();
     }
 
     function openTopByLetter(letter) {
@@ -606,10 +795,18 @@ Singleton {
     function openTopMenu(item, xPos, screen) {
         if (!item)
             return;
+        hoverOpenTimer.stop();
+        hoverCloseTimer.stop();
         if (root.openMenuId === item.id) {
+            // Clicking a menu that was just opened by hover pins it open instead of closing it immediately.
+            if (root.hoverOpened) {
+                root.hoverOpened = false;
+                return;
+            }
             root.close();
             return;
         }
+        root.hoverOpened = false;
         root.openScreen = screen;
         root.openMenuX = xPos;
         root.openMenuId = item.id;
@@ -618,11 +815,40 @@ Singleton {
         root.openMenuItems = root.submenuCache[String(item.id)] ?? item.children ?? [];
         if (!item.isBuiltin && root.protocol === "dbusmenu")
             root.send({ cmd: "aboutToShow", id: item.id });
+        else if (item.isBuiltin)
+            root.loadKeybindingsForCurrentApp();
+    }
+
+    function hoverTopMenu(item, xPos, screen) {
+        if (!item || !root.enabled)
+            return;
+        hoverCloseTimer.stop();
+        if (root.isOpen) {
+            hoverOpenTimer.stop();
+            root.switchTopMenu(item, xPos, screen);
+            return;
+        }
+        if (!root.canHoverOpen) {
+            hoverOpenTimer.stop();
+            root.pendingHoverItem = null;
+            return;
+        }
+        root.pendingHoverItem = item;
+        root.pendingHoverX = xPos;
+        root.pendingHoverScreen = screen;
+        hoverOpenTimer.restart();
+    }
+
+    function cancelHoverOpen() {
+        hoverOpenTimer.stop();
+        root.pendingHoverItem = null;
     }
 
     function switchTopMenu(item, xPos, screen) {
         if (!root.isOpen || !item || root.openMenuId === item.id)
             return;
+        hoverOpenTimer.stop();
+        hoverCloseTimer.stop();
         root.openScreen = screen;
         root.openMenuX = xPos;
         root.openMenuId = item.id;
@@ -686,6 +912,11 @@ Singleton {
     }
 
     function close() {
+        hoverOpenTimer.stop();
+        hoverCloseTimer.stop();
+        root.pendingHoverItem = null;
+        root.hoverOpened = false;
+        root.dropdownHovered = false;
         root.openMenuId = -1;
         root.barFocused = false;
         root.highlightedTopIndex = -1;
