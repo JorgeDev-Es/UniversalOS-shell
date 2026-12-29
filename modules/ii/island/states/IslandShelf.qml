@@ -25,8 +25,6 @@ Item {
     // sheet folds, and Qt reads the source when the target asks for the file.
     property Item dragProxy: null
     readonly property bool empty: DropShelf.items.length === 0
-    // Music keeps playing while files are parked: a slim transport row under the zone.
-    readonly property bool showTransport: IslandController.mediaVisible
     signal openFile(string path)
 
     implicitWidth: 560
@@ -39,7 +37,7 @@ Item {
         anchors.leftMargin: 20
         anchors.rightMargin: 64
         anchors.topMargin: 4
-        anchors.bottomMargin: root.showTransport ? 40 : 14
+        anchors.bottomMargin: 14
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
@@ -222,55 +220,6 @@ Item {
                     }
                 }
             }
-        }
-    }
-
-    // Transport row while something plays, so the player is never out of reach behind the shelf.
-    Row {
-        anchors.left: parent.left
-        anchors.leftMargin: 20
-        anchors.right: parent.right
-        anchors.rightMargin: 64
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 6
-        height: 30
-        spacing: 8
-        visible: root.showTransport
-
-        StyledText {
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - 3 * 28 - 3 * 8
-            text: MprisController.activePlayer?.trackTitle || "Unknown track"
-            elide: Text.ElideRight
-            font.family: Appearance.font.family.title
-            font.pixelSize: 13
-            color: IslandController.subtextColor
-        }
-        IslandControlButton {
-            anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: 28
-            implicitHeight: 28
-            glyph: "skip_previous"
-            iconSize: 16
-            enabled: MprisController.canGoPrevious
-            onActivated: MprisController.previous()
-        }
-        IslandControlButton {
-            anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: 28
-            implicitHeight: 28
-            glyph: MprisController.isPlaying ? "pause" : "play_arrow"
-            iconSize: 16
-            onActivated: MprisController.togglePlaying()
-        }
-        IslandControlButton {
-            anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: 28
-            implicitHeight: 28
-            glyph: "skip_next"
-            iconSize: 16
-            enabled: MprisController.canGoNext
-            onActivated: MprisController.next()
         }
     }
 

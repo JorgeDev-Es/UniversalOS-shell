@@ -39,7 +39,34 @@ Item {
         + (IslandController.focusRunning ? "t" : "")
     property string loadedIdleSub: root.idleSub   // bound until the first crossfade hands it over
 
-    onNotchStateChanged: root.swapWings()
+    // When volume/track/reload/greeting fires, keep the left action bar and right status cluster intact
+    // and swap only the relevant slot next to or in place of the clock.
+    readonly property bool volumeInMediaSlot: IslandController.transientShowing
+        && IslandController.transientState === "volume"
+        && !GlobalStates.gridOver
+        && !GlobalMenu.barActive
+    readonly property bool userInClockSlot: IslandController.transientShowing
+        && (IslandController.transientState === "reload" || IslandController.transientState === "greeting")
+        && !GlobalStates.gridOver
+        && !GlobalMenu.barActive
+    readonly property string displayUserName: {
+        const raw = (SystemInfo.username && SystemInfo.username !== "user")
+            ? SystemInfo.username
+            : (Quickshell.env("USER") || "User");
+        return String(raw).trim().toUpperCase() || "USER";
+    }
+
+    onNotchStateChanged: {
+        // Keep the wings stationary for volume/track/reload/greeting because the centre clock
+        // and media slot handle them without wiping the action bar.
+        if ((root.notchState === "volume"
+                || (GlobalMenu.enabled && ["track", "reload", "greeting"].includes(root.notchState)))
+                && root.loadedState === "idle")
+            return;
+        if (root.notchState === "idle" && root.loadedState === "idle")
+            return;
+        root.swapWings();
+    }
     onIdleSubChanged: if (root.notchState === "idle") root.swapWings()
 
     function swapWings() {
@@ -89,6 +116,9 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         visible: !GlobalStates.gridOver
+        opacity: GlobalMenu.barActive ? 0 : 1
+        enabled: !GlobalMenu.barActive
+        Behavior on opacity { NumberAnimation { duration: 140 } }
 
         Rectangle {
             anchors.fill: parent
@@ -129,15 +159,94 @@ Item {
     // Shows album art + track title + spectrum; hovering (300ms) or clicking opens the "media" playback menu.
     Item {
         id: mediaTrigger
+        clip: true
         readonly property bool isActive: TopPanelManager.activePanel === "media"
         readonly property bool shown: !GlobalStates.gridOver && root.loadedState === "idle" && IslandController.mediaPresent
-        readonly property string trackTitle: MprisController.activePlayer?.trackTitle || ""
+        readonly property string livePlayerId: MprisController.activePlayer?.dbusName ?? ""
+        readonly property string liveTitle: MprisController.activePlayer?.trackTitle || ""
+        readonly property string liveArtUrl: MprisController.activePlayer?.trackArtUrl ?? ""
+        readonly property string liveMediaKey: `${mediaTrigger.livePlayerId}|${mediaTrigger.liveTitle}`
+        property string shownMediaKey: ""
+        property string shownTitle: mediaTrigger.liveTitle
+        property string shownArtUrl: mediaTrigger.liveArtUrl
+        property real swapOpacity: 1
+        property real swapOffsetY: 0
+
+        function syncShownMedia() {
+            mediaTrigger.shownMediaKey = mediaTrigger.liveMediaKey;
+            mediaTrigger.shownTitle = mediaTrigger.liveTitle;
+            mediaTrigger.shownArtUrl = mediaTrigger.liveArtUrl;
+        }
+
+        onLiveMediaKeyChanged: {
+            if (mediaTrigger.shownMediaKey.length === 0) {
+                mediaTrigger.syncShownMedia();
+                return;
+            }
+            if (mediaTrigger.liveMediaKey !== mediaTrigger.shownMediaKey && mediaTrigger.liveTitle.length > 0)
+                mediaSwapAnim.restart();
+            else if (mediaTrigger.liveTitle.length === 0)
+                mediaTrigger.syncShownMedia();
+        }
+
+        onLiveArtUrlChanged: {
+            if (!mediaSwapAnim.running && mediaTrigger.liveMediaKey === mediaTrigger.shownMediaKey)
+                mediaTrigger.shownArtUrl = mediaTrigger.liveArtUrl;
+        }
+
+        SequentialAnimation {
+            id: mediaSwapAnim
+            ParallelAnimation {
+                NumberAnimation {
+                    target: mediaTrigger
+                    property: "swapOpacity"
+                    to: 0
+                    duration: 85
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: mediaTrigger
+                    property: "swapOffsetY"
+                    to: -5
+                    duration: 85
+                    easing.type: Easing.OutCubic
+                }
+            }
+            ScriptAction {
+                script: {
+                    mediaTrigger.syncShownMedia();
+                    mediaTrigger.swapOffsetY = 5;
+                }
+            }
+            ParallelAnimation {
+                NumberAnimation {
+                    target: mediaTrigger
+                    property: "swapOpacity"
+                    to: 1
+                    duration: 185
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                }
+                NumberAnimation {
+                    target: mediaTrigger
+                    property: "swapOffsetY"
+                    to: 0
+                    duration: 185
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                }
+            }
+        }
+
         readonly property real maxAvailableW: Math.max(0, rightCluster.x - (centerTrigger.x + centerTrigger.width + 16) - (root.loadedIdleSub.includes("t") ? 72 : 8))
         readonly property real maxPillW: Math.min(250, mediaTrigger.maxAvailableW)
         readonly property real titleMaxW: Math.max(40, mediaTrigger.maxPillW - mediaPillArt.width - (mediaPillSpec.visible ? mediaPillSpec.width + 7 : 0) - 25)
-        readonly property real titleW: mediaTrigger.trackTitle.length > 0 ? Math.min(mediaPillTitle.implicitWidth, mediaTrigger.titleMaxW) : 0
+        readonly property real titleW: mediaTrigger.shownTitle.length > 0 ? Math.min(mediaPillTitle.implicitWidth, mediaTrigger.titleMaxW) : 0
 
         visible: mediaTrigger.shown && mediaTrigger.maxAvailableW > 40
+        opacity: (GlobalMenu.barActive || root.volumeInMediaSlot) ? 0 : 1
+        enabled: !GlobalMenu.barActive && !root.volumeInMediaSlot
+        Behavior on opacity { NumberAnimation { duration: 140 } }
         anchors.left: centerTrigger.right
         anchors.leftMargin: 8
         anchors.top: parent.top
@@ -152,7 +261,10 @@ Item {
             const pt = mediaTrigger.mapToItem(null, mediaTrigger.width / 2, 0);
             TopPanelManager.mediaAnchorX = pt.x;
         }
-        Component.onCompleted: Qt.callLater(syncAnchor)
+        Component.onCompleted: {
+            mediaTrigger.syncShownMedia();
+            Qt.callLater(syncAnchor);
+        }
 
         Rectangle {
             anchors.fill: parent
@@ -203,11 +315,15 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: 9
             spacing: 7
+            opacity: mediaTrigger.swapOpacity
+            transform: Translate {
+                y: mediaTrigger.swapOffsetY
+            }
 
             StripArt {
                 id: mediaPillArt
                 anchors.verticalCenter: parent.verticalCenter
-                source: MprisController.activePlayer?.trackArtUrl ?? ""
+                source: mediaTrigger.shownArtUrl
                 opacity: MprisController.isPlaying ? 1 : 0.55
                 Behavior on opacity {
                     Anim { type: Anim.DefaultEffects }
@@ -217,9 +333,9 @@ Item {
             StyledText {
                 id: mediaPillTitle
                 anchors.verticalCenter: parent.verticalCenter
-                visible: mediaTrigger.trackTitle.length > 0
+                visible: mediaTrigger.shownTitle.length > 0
                 width: mediaTrigger.titleW
-                text: mediaTrigger.trackTitle
+                text: mediaTrigger.shownTitle
                 font.family: Appearance.font.family.main
                 font.pixelSize: 13
                 font.weight: Font.Medium
@@ -250,24 +366,188 @@ Item {
     }
 
     // ---------------------------------------------------------------- centre
+    // Transient volume HUD occupying the exact music pill slot beside the clock.
+    Item {
+        id: volumeHudPill
+        readonly property real maxAvailableW: Math.max(0, rightCluster.x - (centerTrigger.x + centerTrigger.width + 16) - (root.loadedIdleSub.includes("t") ? 72 : 8))
+        readonly property bool muted: Audio.sink?.audio.muted ?? false
+        readonly property real value: Audio.sink?.audio.volume ?? 0
+        readonly property string glyph: muted ? "volume_off" : (value < 0.01 ? "volume_mute" : (value < 0.5 ? "volume_down" : "volume_up"))
+
+        anchors.left: centerTrigger.right
+        anchors.leftMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        height: 26
+        width: Math.min(200, Math.max(0, volumeHudPill.maxAvailableW))
+        visible: opacity > 0.01 && volumeHudPill.maxAvailableW > 80
+        opacity: root.volumeInMediaSlot ? 1 : 0
+        Behavior on opacity {
+            NumberAnimation { duration: 150; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveEffects }
+        }
+
+        Item {
+            anchors.fill: parent
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+
+            MaterialSymbol {
+                id: volIcon
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: volumeHudPill.glyph
+                iconSize: 16
+                color: volumeHudPill.muted ? Tacit.inkMeta : Tacit.inkMain
+            }
+
+            StripBar {
+                anchors.left: volIcon.right
+                anchors.leftMargin: 8
+                anchors.right: volPct.left
+                anchors.rightMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                value: volumeHudPill.muted ? 0 : Math.min(1, volumeHudPill.value)
+            }
+
+            StripNum {
+                id: volPct
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: 44
+                horizontalAlignment: Text.AlignRight
+                point: true
+                text: `${Math.round(volumeHudPill.value * 100)}%`
+            }
+        }
+    }
+
     // The clock stays in the exact centre; screen recording's timer takes its place while recording.
     Item {
         id: centre
         readonly property bool live: IslandController.recording
+        property bool shownUserBanner: false
+        property real swapOpacity: 1
+        property real swapOffsetY: 0
+        Component.onCompleted: centre.shownUserBanner = root.userInClockSlot
+
+        Connections {
+            target: root
+            function onUserInClockSlotChanged() {
+                if (root.userInClockSlot !== centre.shownUserBanner)
+                    centreSwapAnim.restart();
+            }
+        }
+
+        SequentialAnimation {
+            id: centreSwapAnim
+            ParallelAnimation {
+                NumberAnimation {
+                    target: centre
+                    property: "swapOpacity"
+                    to: 0
+                    duration: 85
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: centre
+                    property: "swapOffsetY"
+                    to: -5
+                    duration: 85
+                    easing.type: Easing.OutCubic
+                }
+            }
+            ScriptAction {
+                script: {
+                    centre.shownUserBanner = root.userInClockSlot;
+                    centre.swapOffsetY = 5;
+                }
+            }
+            ParallelAnimation {
+                NumberAnimation {
+                    target: centre
+                    property: "swapOpacity"
+                    to: 1
+                    duration: 185
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                }
+                NumberAnimation {
+                    target: centre
+                    property: "swapOffsetY"
+                    to: 0
+                    duration: 185
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                }
+            }
+        }
+
         x: Math.round((root.width - width) / 2)
-        width: centre.live ? liveRow.width : clockFace.width
+        width: centre.live ? liveRow.width : (centre.shownUserBanner ? userClockBanner.implicitWidth : clockFace.width)
         height: parent.height
         visible: !GlobalStates.gridOver
+        opacity: GlobalMenu.barActive ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 140 } }
 
         StripClock {
             id: clockFace
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
             back: root.pointShown
-            opacity: centre.live ? 0 : 1
-            visible: opacity > 0
-            Behavior on opacity {
-                NumberAnimation { duration: 160 }
+            visible: !centre.live && !centre.shownUserBanner
+            opacity: centre.swapOpacity
+            transform: Translate {
+                y: centre.swapOffsetY
+            }
+        }
+
+        // Replaces the clock temporarily on startup ("greeting") and shell reload ("reload")
+        Row {
+            id: userClockBanner
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 5
+            visible: !centre.live && centre.shownUserBanner
+            opacity: centre.swapOpacity
+            transform: Translate {
+                y: centre.swapOffsetY
+            }
+
+            Repeater {
+                model: root.displayUserName.split("")
+                StyledText {
+                    id: uLetter
+                    required property string modelData
+                    required property int index
+                    text: uLetter.modelData
+                    font.family: Appearance.font.family.title
+                    font.variableAxes: Appearance.font.variableAxes.title
+                    font.pixelSize: 15
+                    font.weight: Font.Medium
+                    color: IslandController.contentColor
+                    opacity: 1
+                    transform: Translate { id: uRise; y: 0 }
+                    Connections {
+                        target: centre
+                        function onShownUserBannerChanged() {
+                            if (centre.shownUserBanner)
+                                letterInAnim.restart();
+                        }
+                    }
+                    SequentialAnimation {
+                        id: letterInAnim
+                        ScriptAction {
+                            script: {
+                                uLetter.opacity = 0;
+                                uRise.y = 4;
+                            }
+                        }
+                        PauseAnimation { duration: uLetter.index * 32 }
+                        ParallelAnimation {
+                            NumberAnimation { target: uLetter; property: "opacity"; to: 1; duration: Appearance.animation.elementMoveFast.duration; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve }
+                            NumberAnimation { target: uRise; property: "y"; to: 0; duration: Appearance.animation.elementMoveFast.duration; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve }
+                        }
+                    }
+                }
             }
         }
 
@@ -370,6 +650,9 @@ Item {
         anchors.bottom: parent.bottom
         width: 30
         visible: !GlobalStates.gridOver
+        opacity: GlobalMenu.barActive ? 0 : 1
+        enabled: !GlobalMenu.barActive
+        Behavior on opacity { NumberAnimation { duration: 140 } }
 
         Rectangle {
             anchors.fill: parent
@@ -432,6 +715,9 @@ Item {
         anchors.bottom: parent.bottom
         width: rightClusterRow.implicitWidth + 20
         visible: !GlobalStates.gridOver
+        opacity: GlobalMenu.barActive ? 0 : 1
+        enabled: !GlobalMenu.barActive
+        Behavior on opacity { NumberAnimation { duration: 140 } }
 
         Rectangle {
             anchors.fill: parent
@@ -469,7 +755,7 @@ Item {
             Loader {
                 id: statusSlot
                 anchors.verticalCenter: parent.verticalCenter
-                active: root.glyph !== ""
+                active: root.glyph !== "" && !["bolt", "battery_full", "battery_alert", "battery_charging_full", "do_not_disturb_on", "notifications_off"].includes(root.glyph)
                 visible: active && !["open", "recordSheet"].includes(root.loadedState)
 
                 sourceComponent: MaterialSymbol {
@@ -504,6 +790,47 @@ Item {
                         }
                     }
                 }
+            }
+
+            // Do Not Disturb (only shown when active)
+            MaterialSymbol {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: Notifications.silent
+                text: "do_not_disturb_on"
+                iconSize: 16
+                color: Tacit.inkMain
+            }
+
+            // Bluetooth status
+            MaterialSymbol {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: BluetoothStatus.available
+                text: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth"
+                fill: BluetoothStatus.connected ? 1 : 0
+                iconSize: 18
+                color: BluetoothStatus.connected
+                    ? Tacit.inkMain
+                    : (BluetoothStatus.enabled ? Tacit.inkSec : Tacit.inkFaint)
+            }
+
+            // Wi-Fi / network status
+            MaterialSymbol {
+                anchors.verticalCenter: parent.verticalCenter
+                text: {
+                    if (Network.ethernet)
+                        return "lan";
+                    if (!Network.wifiEnabled || Network.wifiStatus === "disabled")
+                        return "wifi_off";
+                    if (Network.wifiStatus !== "connected")
+                        return "wifi_find";
+                    const s = Network.active?.strength ?? 0;
+                    return s > 65 ? "wifi" : (s > 35 ? "wifi_2_bar" : "wifi_1_bar");
+                }
+                fill: 1
+                iconSize: 18
+                color: (Network.ethernet || (Network.wifiEnabled && Network.wifiStatus === "connected"))
+                    ? Tacit.inkMain
+                    : Tacit.inkFaint
             }
 
             // Permanent battery icon + percentage on the right of the top bar
@@ -552,8 +879,9 @@ Item {
         }
         anchors.left: parent.left
         anchors.leftMargin: 10
-        anchors.right: centre.left
-        anchors.rightMargin: 8
+        width: GlobalMenu.barActive
+            ? Math.max(0, root.width - 20)
+            : Math.max(0, centre.x - 18)
         anchors.verticalCenter: parent.verticalCenter
         height: 24
         sourceComponent: root.leftFor(root.loadedState)
@@ -588,16 +916,21 @@ Item {
         case "open":
             return dateWing;
         case "volume":
+            if (GlobalMenu.enabled)
+                return globalMenuWing;
+            return meterLabelWing;
         case "brightness":
             return meterLabelWing;
         case "track":
+            if (GlobalMenu.enabled)
+                return globalMenuWing;
             return trackTitleWing;
         case "activity":
             return activityNameWing;
         case "greeting":
-            return greetingWing;
+            return GlobalMenu.enabled ? globalMenuWing : greetingWing;
         case "reload":
-            return reloadMarkWing;
+            return GlobalMenu.enabled ? globalMenuWing : reloadMarkWing;
         case "brief":
             return briefLeftWing;
         case "workspace":
@@ -629,16 +962,17 @@ Item {
                 return meterBarWing;
             return openPeekWing;
         case "volume":
+            return null;
         case "brightness":
             return meterBarWing;
         case "track":
-            return trackArtistWing;
+            return GlobalMenu.enabled ? null : trackArtistWing;
         case "activity":
             return activityBarWing;
         case "greeting":
-            return greetingDateWing;
+            return GlobalMenu.enabled ? null : greetingDateWing;
         case "reload":
-            return reloadWordWing;
+            return GlobalMenu.enabled ? null : reloadWordWing;
         case "brief":
             return briefRightWing;
         case "workspace":
@@ -722,11 +1056,111 @@ Item {
             id: menuStripWrap
             clip: true
 
+            readonly property string liveAppKey: `${GlobalMenu.focusedClass}|${GlobalMenu.appName}`
+            property string shownAppKey: ""
+            property string shownAppName: GlobalMenu.appName
+            property string shownIconSource: GlobalMenu.appIconSource
+            property string shownIconSymbol: GlobalMenu.appIconSymbol
+            property var shownTopItems: GlobalMenu.topItems
+            property real swapOpacity: 1
+            property real swapOffsetY: 0
+
+            function syncShownApp() {
+                menuStripWrap.shownAppKey = menuStripWrap.liveAppKey;
+                menuStripWrap.shownAppName = GlobalMenu.appName;
+                menuStripWrap.shownIconSource = GlobalMenu.appIconSource;
+                menuStripWrap.shownIconSymbol = GlobalMenu.appIconSymbol;
+                menuStripWrap.shownTopItems = GlobalMenu.topItems;
+            }
+
+            Component.onCompleted: menuStripWrap.syncShownApp()
+
+            onLiveAppKeyChanged: {
+                if (menuStripWrap.shownAppKey.length === 0) {
+                    menuStripWrap.syncShownApp();
+                    return;
+                }
+                if (menuStripWrap.liveAppKey !== menuStripWrap.shownAppKey)
+                    appSwapAnim.restart();
+            }
+
+            Connections {
+                target: GlobalMenu
+                function onTopItemsChanged() {
+                    if (!appSwapAnim.running && menuStripWrap.liveAppKey === menuStripWrap.shownAppKey)
+                        menuStripWrap.shownTopItems = GlobalMenu.topItems;
+                }
+                function onAppIconSourceChanged() {
+                    if (!appSwapAnim.running && menuStripWrap.liveAppKey === menuStripWrap.shownAppKey)
+                        menuStripWrap.shownIconSource = GlobalMenu.appIconSource;
+                }
+                function onAppIconSymbolChanged() {
+                    if (!appSwapAnim.running && menuStripWrap.liveAppKey === menuStripWrap.shownAppKey)
+                        menuStripWrap.shownIconSymbol = GlobalMenu.appIconSymbol;
+                }
+            }
+
+            SequentialAnimation {
+                id: appSwapAnim
+                ParallelAnimation {
+                    NumberAnimation {
+                        target: menuStripWrap
+                        property: "swapOpacity"
+                        to: 0
+                        duration: 85
+                        easing.type: Easing.OutCubic
+                    }
+                    NumberAnimation {
+                        target: menuStripWrap
+                        property: "swapOffsetY"
+                        to: -5
+                        duration: 85
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                ScriptAction {
+                    script: {
+                        menuStripWrap.syncShownApp();
+                        menuStripWrap.swapOffsetY = 5;
+                    }
+                }
+                ParallelAnimation {
+                    NumberAnimation {
+                        target: menuStripWrap
+                        property: "swapOpacity"
+                        to: 1
+                        duration: 185
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                    }
+                    NumberAnimation {
+                        target: menuStripWrap
+                        property: "swapOffsetY"
+                        to: 0
+                        duration: 185
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                    }
+                }
+            }
+
             Row {
                 id: menuRow
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
+                opacity: menuStripWrap.swapOpacity
+                transform: Translate {
+                    y: menuStripWrap.swapOffsetY
+                }
+
+                function syncBarWidth() {
+                    if (menuRow.implicitWidth > 0)
+                        GlobalMenu.actionBarWidth = menuRow.implicitWidth;
+                }
+                onImplicitWidthChanged: menuRow.syncBarWidth()
+                onWidthChanged: menuRow.syncBarWidth()
+                Component.onCompleted: Qt.callLater(menuRow.syncBarWidth)
 
                 // Keep compact timer glyph on the far left when active (music lives right of the clock)
                 TimerGlyph {
@@ -767,18 +1201,18 @@ Item {
                         spacing: 6
 
                         IconImage {
-                            visible: GlobalMenu.appIconSource.length > 0
+                            visible: menuStripWrap.shownIconSource.length > 0
                             anchors.verticalCenter: parent.verticalCenter
                             implicitSize: 15
-                            source: GlobalMenu.appIconSource
+                            source: menuStripWrap.shownIconSource
                             smooth: true
                             mipmap: true
                         }
 
                         MaterialSymbol {
-                            visible: GlobalMenu.appIconSymbol.length > 0
+                            visible: menuStripWrap.shownIconSymbol.length > 0
                             anchors.verticalCenter: parent.verticalCenter
-                            text: GlobalMenu.appIconSymbol
+                            text: menuStripWrap.shownIconSymbol
                             iconSize: 15
                             color: Tacit.inkMain
                         }
@@ -786,7 +1220,7 @@ Item {
                         StyledText {
                             id: appNameText
                             anchors.verticalCenter: parent.verticalCenter
-                            text: GlobalMenu.appName
+                            text: menuStripWrap.shownAppName
                             font.family: Appearance.font.family.main
                             font.pixelSize: 13
                             font.weight: Font.DemiBold
@@ -818,7 +1252,7 @@ Item {
 
                 // Top-level application menus (File, Edit, View, ...)
                 Repeater {
-                    model: GlobalMenu.topItems
+                    model: menuStripWrap.shownTopItems
                     delegate: Item {
                         id: menuBtn
                         required property var modelData

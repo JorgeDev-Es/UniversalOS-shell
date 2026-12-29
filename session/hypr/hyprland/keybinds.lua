@@ -23,10 +23,12 @@ hl.bind("SUPER_R", hl.dsp.global("quickshell:workspaceNumber"),
 hl.bind("SUPER + Tab", hl.dsp.global("quickshell:overviewWorkspacesToggle"), { description = "Shell: Workspaces overview" })
 hl.bind("SUPER + V", hl.dsp.global("quickshell:overviewClipboardToggle"))
 hl.bind("SUPER + Period", hl.dsp.global("quickshell:overviewEmojiToggle"))
-hl.bind("SUPER + N", hl.dsp.global("quickshell:sidebarRightToggle"), { description = "Shell: Control panel" })
+hl.bind("SUPER + Space", hl.dsp.global("quickshell:topPanelCenterToggle"), { description = "Shell: Top notch" })
+hl.bind("SUPER + N", hl.dsp.global("quickshell:topPanelNotificationsToggle"), { description = "Shell: Notifications" })
+hl.bind("SUPER + S", hl.dsp.global("quickshell:topPanelControlToggle"), { description = "Shell: Control panel" })
 hl.bind("SUPER + Slash", hl.dsp.global("quickshell:cheatsheetToggle"), { description = "Shell: Keys list" })
 hl.bind("SUPER + K", hl.dsp.global("quickshell:oskToggle"), { description = "Shell: On-screen keyboard" })
-hl.bind("SUPER + M", hl.dsp.global("quickshell:mediaControlsToggle"), { description = "Shell: What is playing (the notch)" })
+hl.bind("SUPER + M", hl.dsp.global("quickshell:topPanelMediaToggle"), { description = "Shell: MediaIsland" })
 hl.bind("SUPER + A", hl.dsp.global("quickshell:globalMenuToggle"), { description = "Shell: Focus global menu bar" })
 hl.bind("SUPER + G", hl.dsp.global("quickshell:overlayToggle"), { description = "Shell: Widget overlay" })
 hl.bind("CTRL + ALT + Delete", hl.dsp.global("quickshell:sessionToggle"), { description = "Shell: Session (lock, log out, power)" })
@@ -301,7 +303,7 @@ for i = 1, 4 do
     hl.bind(keycombos[i], hl.dsp.focus({ workspace = prefix[i] .. "1" }))
 end
 --## Special
-hl.bind("SUPER + S", hl.dsp.workspace.toggle_special("special"), { description = "Workspace: Toggle scratchpad" })
+hl.bind("SUPER + W", hl.dsp.workspace.toggle_special("special"), { description = "Workspace: Toggle scratchpad" })
 hl.bind("SUPER + mouse:275", hl.dsp.workspace.toggle_special("special"))
 for i = 1, 4 do
     local key = { "BracketLeft", "BracketRight", "Up", "Down" }
@@ -356,13 +358,13 @@ hl.bind("SUPER + T", hl.dsp.exec_cmd(terminal), { description = "App: Terminal" 
 hl.bind("CTRL + ALT + T", hl.dsp.exec_cmd(terminal), { description = "App: Terminal" })
 hl.bind("SUPER + E", hl.dsp.global("quickshell:filesToggle"), { description = "Shell: Files" })
 hl.bind("SUPER + SHIFT + E", hl.dsp.global("quickshell:filesNew"), { description = "Shell: another Files window" })
-hl.bind("SUPER + W", hl.dsp.exec_cmd(browser), { description = "App: Browser" })
+hl.bind("SUPER + B", hl.dsp.exec_cmd(browser), { description = "App: Browser" })
 hl.bind("SUPER + C", hl.dsp.exec_cmd(codeEditor), { description = "App: Code editor" })
 hl.bind("CTRL + SUPER + SHIFT + ALT + W", hl.dsp.exec_cmd(officeSoftware), { description = "App: Office software" })
 hl.bind("SUPER + X", hl.dsp.exec_cmd(textEditor), { description = "App: Text editor" })
 -- (sweep D4) the control panel on its sound section; pavucontrol-qt when the shell is dead
 hl.bind("CTRL + SUPER + V", hl.dsp.exec_cmd(qsIpcCall .. " sidebarRight openSound || " .. volumeMixer), { description = "Shell: Sound (control panel)" })
-hl.bind("SUPER + I", hl.dsp.exec_cmd(settingsApp), { description = "App: Settings app" })
+hl.bind("SUPER + Comma", hl.dsp.exec_cmd(settingsApp), { description = "App: Settings app" })
 hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd(taskManager), { description = "App: Task manager" })
 
 -- Unbound (sweep D6): end-4's "make window not amogus large" resize.

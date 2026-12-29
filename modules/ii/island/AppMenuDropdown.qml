@@ -310,7 +310,7 @@ Loader {
                             Rectangle {
                                 visible: !rowItem.isSep
                                 anchors.fill: parent
-                                radius: 8
+                                radius: 10
                                 color: (rowMouse.containsMouse || rowItem.subOpen || rowItem.isKeyHighlighted) && rowItem.isEnabled
                                     ? Appearance.colors.colLayer1Hover
                                     : "transparent"
@@ -414,7 +414,7 @@ Loader {
             height: mainList.implicitHeight + 16
             x: Math.min(Math.max(GlobalMenu.openMenuX, 8), Math.max(8, menuWindow.width - width - 8))
             y: 8
-            radius: Appearance.liquidGlass.enabled ? 18 : Appearance.rounding.normal
+            radius: Appearance.liquidGlass.enabled ? 24 : Appearance.rounding.large
             color: Appearance.liquidGlass.enabled ? "transparent" : Appearance.colors.colPanelFrost
 
             LiquidGlassSurface {
@@ -488,7 +488,7 @@ Loader {
                 return Math.max(8, menuCard.x - width - 6);
             }
             y: Math.min(Math.max(menuWindow.submenuAnchorY - 8, 6), Math.max(6, menuWindow.height - height - 8))
-            radius: Appearance.liquidGlass.enabled ? 18 : Appearance.rounding.normal
+            radius: Appearance.liquidGlass.enabled ? 24 : Appearance.rounding.large
             color: Appearance.liquidGlass.enabled ? "transparent" : Appearance.colors.colPanelFrost
 
             LiquidGlassSurface {

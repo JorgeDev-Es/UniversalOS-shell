@@ -297,32 +297,112 @@ Singleton {
         }
     ]
 
-    readonly property var desktopFallbackMenus: [
-        {
-            id: -600,
-            label: "File",
-            enabled: true,
-            separator: false,
-            hasSubmenu: true,
-            isBuiltin: true,
-            children: [
-                { id: -601, label: "Settings…", enabled: true, separator: false, hasSubmenu: false, shortcut: "", builtin: "fn", fn: "settings" },
-                { id: -602, label: "Wallpapers…", enabled: true, separator: false, hasSubmenu: false, shortcut: "", builtin: "hypr", cmd: 'hl.dsp.global("quickshell:wallpaperSelectorToggle")' }
-            ]
-        },
-        {
-            id: -700,
-            label: "View",
-            enabled: true,
-            separator: false,
-            hasSubmenu: true,
-            isBuiltin: true,
-            children: [
-                { id: -701, label: "Previous Workspace", enabled: true, separator: false, hasSubmenu: false, shortcut: "", builtin: "hypr", cmd: 'hl.dsp.focus({ workspace = "r-1" })' },
-                { id: -702, label: "Next Workspace", enabled: true, separator: false, hasSubmenu: false, shortcut: "", builtin: "hypr", cmd: 'hl.dsp.focus({ workspace = "r+1" })' }
-            ]
+    function collectKeybindSections(node, out) {
+        if (!node)
+            return;
+        const name = String(node.name ?? "").trim();
+        const kbs = Array.isArray(node.keybinds) ? node.keybinds : [];
+        if (name.length > 0 && kbs.length > 0)
+            out.push({ name: name, keybinds: kbs });
+        const children = Array.isArray(node.children) ? node.children : [];
+        for (const child of children)
+            root.collectKeybindSections(child, out);
+    }
+
+    function formatKeybindShortcut(kb) {
+        const mods = Array.isArray(kb?.mods) ? kb.mods : [];
+        const modNames = mods.map(m => {
+            const u = String(m).toUpperCase();
+            if (u === "SUPER" || u === "META" || u === "MOD4") return "Super";
+            if (u === "CTRL" || u === "CONTROL") return "Ctrl";
+            if (u === "ALT" || u === "MOD1") return "Alt";
+            if (u === "SHIFT") return "Shift";
+            return String(m);
+        });
+        const keyRaw = String(kb?.key ?? "");
+        const keyDisp = keyRaw.replace(/^XF86/, "").replace(/_/g, " ");
+        return modNames.concat(keyDisp.length > 0 ? [keyDisp] : []).join("+");
+    }
+
+    readonly property var desktopFallbackMenus: {
+        const rawRoot = HyprlandKeybinds.keybinds;
+        const sections = [];
+        root.collectKeybindSections(rawRoot, sections);
+        const skip = new Set(["Window", "Virtual machines"]);
+        let nextId = -6000;
+        const built = [];
+        for (const sec of sections) {
+            if (skip.has(sec.name))
+                continue;
+            const seen = new Set();
+            const items = [];
+            for (const kb of sec.keybinds) {
+                const rawComment = String(kb?.comment ?? "").trim();
+                const dispatcher = String(kb?.dispatcher ?? "").trim();
+                const keyStr = String(kb?.key ?? "").trim();
+                if (!rawComment || !dispatcher || keyStr.startsWith("mouse:") || keyStr.startsWith("SUPER_"))
+                    continue;
+                // Skip redundant hardware XF86 duplicates when a cleaner label already exists
+                const prefix = sec.name + ":";
+                const label = rawComment.startsWith(prefix) ? rawComment.slice(prefix.length).trim() : rawComment;
+                const dedupKey = label.toLowerCase();
+                if (seen.has(dedupKey))
+                    continue;
+                seen.add(dedupKey);
+                const params = String(kb?.params ?? "").trim();
+                const cmd = params.length > 0 ? `${dispatcher}(${params})` : `${dispatcher}()`;
+                items.push({
+                    id: nextId--,
+                    label: label,
+                    enabled: true,
+                    separator: false,
+                    hasSubmenu: false,
+                    shortcut: root.formatKeybindShortcut(kb),
+                    builtin: "hypr",
+                    cmd: cmd
+                });
+            }
+            if (items.length > 0) {
+                built.push({
+                    id: nextId--,
+                    label: sec.name,
+                    enabled: true,
+                    separator: false,
+                    hasSubmenu: true,
+                    isBuiltin: true,
+                    children: items
+                });
+            }
         }
-    ]
+        if (built.length > 0)
+            return built;
+        return [
+            {
+                id: -600,
+                label: "File",
+                enabled: true,
+                separator: false,
+                hasSubmenu: true,
+                isBuiltin: true,
+                children: [
+                    { id: -601, label: "Settings…", enabled: true, separator: false, hasSubmenu: false, shortcut: "", builtin: "fn", fn: "settings" },
+                    { id: -602, label: "Wallpapers…", enabled: true, separator: false, hasSubmenu: false, shortcut: "", builtin: "hypr", cmd: 'hl.dsp.global("quickshell:wallpaperSelectorToggle")' }
+                ]
+            },
+            {
+                id: -700,
+                label: "View",
+                enabled: true,
+                separator: false,
+                hasSubmenu: true,
+                isBuiltin: true,
+                children: [
+                    { id: -701, label: "Previous Workspace", enabled: true, separator: false, hasSubmenu: false, shortcut: "", builtin: "hypr", cmd: 'hl.dsp.focus({ workspace = "r-1" })' },
+                    { id: -702, label: "Next Workspace", enabled: true, separator: false, hasSubmenu: false, shortcut: "", builtin: "hypr", cmd: 'hl.dsp.focus({ workspace = "r+1" })' }
+                ]
+            }
+        ];
+    }
 
     // Active dropdown & keyboard bar-focus state (VS Code Alt-style)
     property int openMenuId: -1
@@ -357,6 +437,21 @@ Singleton {
     // True while the pointer is over the global menu strip in the notch header,
     // preventing the Dynamic Island hover-expand from firing over menu items.
     property bool barHovered: false
+    // Short grace flag so the shrunk top bar does not bounce while moving between items
+    property bool barEngaged: false
+    readonly property bool barActive: root.isOpen || root.barFocused || root.barHovered || root.barEngaged
+    // Measured width of the action bar row so IslandContent can shrink the top bar horizontally to it.
+    property real actionBarWidth: 0
+
+    Timer {
+        id: barCollapseTimer
+        interval: 160
+        repeat: false
+        onTriggered: {
+            if (!root.barHovered && !root.isOpen && !root.barFocused)
+                root.barEngaged = false;
+        }
+    }
     property bool dropdownHovered: false
     property bool hoverOpened: false
     property var pendingHoverItem: null
@@ -398,10 +493,14 @@ Singleton {
     onBarHoveredChanged: {
         if (root.barHovered) {
             hoverCloseTimer.stop();
+            barCollapseTimer.stop();
+            root.barEngaged = true;
         } else {
             hoverOpenTimer.stop();
             if (root.hoverOpened && !root.dropdownHovered)
                 hoverCloseTimer.restart();
+            if (!root.isOpen && !root.barFocused)
+                barCollapseTimer.restart();
         }
     }
 
@@ -914,6 +1013,7 @@ Singleton {
     function close() {
         hoverOpenTimer.stop();
         hoverCloseTimer.stop();
+        barCollapseTimer.stop();
         root.pendingHoverItem = null;
         root.hoverOpened = false;
         root.dropdownHovered = false;
@@ -921,5 +1021,9 @@ Singleton {
         root.barFocused = false;
         root.highlightedTopIndex = -1;
         root.openMenuItems = [];
+        if (root.barHovered)
+            root.barEngaged = true;
+        else
+            root.barEngaged = false;
     }
 }

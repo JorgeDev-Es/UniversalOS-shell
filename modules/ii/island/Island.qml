@@ -104,8 +104,6 @@ Scope {
                     screenData: islandRoot.screen
                     windowVisible: islandRoot.visible
                     monitorData: islandRoot.thisMonitorData
-                    anchors.top: parent.top
-                    anchors.topMargin: IslandController.effectiveTopMargin
                 }
             }
         }

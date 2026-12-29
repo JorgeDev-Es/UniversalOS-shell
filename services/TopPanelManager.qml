@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Hyprland
 import qs
 import qs.services
@@ -298,6 +299,37 @@ Singleton {
             root.recordActed = false;
             root.recordMode = "saved";
             root.openCenter("record", null, true, false);
+        }
+    }
+
+    CompositorGlobalShortcut {
+        name: "topPanelCenterToggle"
+        description: "Toggle the top notch center panel"
+        onPressed: root.toggle("center", null, false)
+    }
+    CompositorGlobalShortcut {
+        name: "topPanelMediaToggle"
+        description: "Toggle the MediaIsland playback panel"
+        onPressed: root.toggle("media", null, false)
+    }
+    CompositorGlobalShortcut {
+        name: "topPanelControlToggle"
+        description: "Toggle the floating control / settings panel"
+        onPressed: root.toggle("control", null, false)
+    }
+    CompositorGlobalShortcut {
+        name: "topPanelNotificationsToggle"
+        description: "Toggle the notifications panel"
+        onPressed: root.toggle("notifications", null, false)
+    }
+
+    IpcHandler {
+        target: "topPanel"
+        function toggle(panelId: string): void {
+            root.toggle(panelId, null, false);
+        }
+        function close(): void {
+            root.close();
         }
     }
 }

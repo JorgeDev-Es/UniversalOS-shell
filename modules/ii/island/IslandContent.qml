@@ -71,21 +71,21 @@ Item {
                 align: "center",
                 width: Math.min(centerSheet.implicitWidth, root.restingWidth),
                 height: Math.min(centerSheet.implicitHeight, root.controlMaxHeight),
-                radius: lg ? 28 : 22
+                radius: lg ? 38 : 30
             };
         case "control":
             return {
                 align: "right",
                 width: Math.min(root.controlWidth, root.restingWidth),
                 height: root.controlHeight,
-                radius: lg ? 28 : 22
+                radius: lg ? 38 : 30
             };
         case "notifications":
             return {
                 align: "right",
                 width: Math.min(notifSheet.implicitWidth, root.restingWidth),
                 height: Math.min(notifSheet.implicitHeight, root.controlMaxHeight),
-                radius: lg ? 28 : 22
+                radius: lg ? 38 : 30
             };
         case "media": {
             const w = Math.min(mediaSheet.implicitWidth, root.restingWidth);
@@ -97,7 +97,7 @@ Item {
                 customX: cx,
                 width: w,
                 height: Math.min(mediaSheet.implicitHeight, root.controlMaxHeight),
-                radius: lg ? 28 : 22
+                radius: lg ? 38 : 30
             };
         }
         default:
@@ -110,11 +110,20 @@ Item {
         }
     }
 
+    readonly property bool menuShrunk: GlobalMenu.barActive && root.isActiveScreen && !root.open
+    readonly property bool barHoverBoost: !root.open && (morphHover.hovered || GlobalMenu.barActive)
+    readonly property real barHeight: root.barHoverBoost ? 42 : 38
     readonly property var activeSpec: root.specFor(root.activePanel)
-    readonly property real targetWidth: root.open ? root.activeSpec.width : root.restingWidth
+    readonly property real targetWidth: root.open
+        ? root.activeSpec.width
+        : (root.menuShrunk && GlobalMenu.actionBarWidth > 0
+            ? Math.min(root.restingWidth, Math.max(120, GlobalMenu.actionBarWidth + 20))
+            : root.restingWidth)
     readonly property real promptHeight: root.peekShowing && root.headerState === "notAnswering" ? 108 : 0
-    readonly property real targetHeight: root.open ? root.activeSpec.height : (38 + root.promptHeight)
-    readonly property real targetRadius: root.open ? root.activeSpec.radius : root.headerGeometry.r
+    readonly property real targetHeight: root.open ? root.activeSpec.height : (root.barHeight + root.promptHeight)
+    readonly property real targetRadius: root.open
+        ? root.activeSpec.radius
+        : (Appearance.liquidGlass.enabled ? root.barHeight / 2 : root.headerGeometry.r)
     readonly property real targetX: {
         if (!root.open)
             return root.horizontalMargin;
@@ -129,21 +138,31 @@ Item {
         return Math.round((root.screenW - w) / 2);
     }
 
-    readonly property int geometryDuration: root.open
+    readonly property int geometryDuration: (root.open || root.menuShrunk)
         ? Appearance.animationCurves.expressiveDefaultSpatialDuration
-        : (root.peekShowing ? Appearance.animationCurves.expressiveFastSpatialDuration : 420)
-    readonly property list<real> geometryCurve: root.open
+        : ((root.peekShowing || root.barHoverBoost) ? Appearance.animationCurves.expressiveFastSpatialDuration : 260)
+    readonly property list<real> geometryCurve: (root.open || root.menuShrunk)
         ? Appearance.animationCurves.expressiveDefaultSpatial
-        : (root.peekShowing ? Appearance.animationCurves.expressiveFastSpatial : Appearance.animationCurves.emphasizedDecel)
+        : ((root.peekShowing || root.barHoverBoost) ? Appearance.animationCurves.expressiveFastSpatial : Appearance.animationCurves.emphasizedDecel)
+
+    readonly property real targetY: IslandController.effectiveTopMargin - (root.open ? 0 : (root.barHeight - 38) / 2)
 
     // Animated morph geometry — single Liquid Glass silhouette transforms smoothly between bar and panel
     x: root.targetX
+    y: root.targetY
     width: root.targetWidth
     height: root.targetHeight
     property real radius: root.targetRadius
     property real fillet: root.open ? 0 : root.headerGeometry.f
 
     Behavior on x {
+        NumberAnimation {
+            duration: root.geometryDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.geometryCurve
+        }
+    }
+    Behavior on y {
         NumberAnimation {
             duration: root.geometryDuration
             easing.type: Easing.BezierSpline
@@ -225,7 +244,7 @@ Item {
         compositorId: "shell:island:" + (root.screenData?.name ?? "default")
         compositorMonitor: root.screenData?.name ?? ""
         compositorX: (root.monitorData?.x ?? 0) + root.x
-        compositorY: (root.monitorData?.y ?? 0) + IslandController.effectiveTopMargin
+        compositorY: (root.monitorData?.y ?? 0) + root.y
         shadowEnabled: root.open
         interactive: false
         designUnit: 0.85
@@ -336,7 +355,7 @@ Item {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: 38
+            height: root.open ? 38 : Math.max(38, root.height - root.promptHeight)
             opacity: root.open ? 0 : 1
             visible: opacity > 0.01
             enabled: !root.open
