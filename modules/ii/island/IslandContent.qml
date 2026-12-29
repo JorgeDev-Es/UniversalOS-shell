@@ -71,9 +71,9 @@ Item {
         case "workspaces":
             return {
                 align: "left",
-                width: Math.min(Math.max(workspacesLoader.item?.implicitWidth ?? 520, GlobalMenu.actionBarWidth + 76), root.restingWidth),
-                height: Math.min((workspacesLoader.item?.implicitHeight ?? 260) + 12, root.controlMaxHeight),
-                radius: lg ? 38 : 30
+                width: Math.min(Math.max(workspacesLoader.item?.implicitWidth ?? 520, GlobalMenu.actionBarWidth + 72), root.restingWidth),
+                height: Math.min((workspacesLoader.item?.implicitHeight ?? 260) + 6, root.controlMaxHeight),
+                radius: lg ? 26 : 22
             };
         case "center":
             return {
@@ -385,7 +385,7 @@ Item {
             id: headerWrap
             z: 2
             anchors.top: parent.top
-            anchors.topMargin: root.keepHeaderStrip ? 6 : 0
+            anchors.topMargin: (root.keepHeaderStrip && root.activePanel !== "workspaces") ? 6 : 0
             anchors.left: parent.left
             anchors.right: parent.right
             height: root.open ? 38 : Math.max(38, root.height - root.promptHeight)
@@ -418,7 +418,7 @@ Item {
             anchors.fill: parent
             anchors.topMargin: ["control", "notifications", "media"].includes(root.shownPanel)
                 ? 42
-                : (root.shownPanel === "workspaces" || root.shownPanel === "center" ? 6 : 0)
+                : (root.shownPanel === "center" ? 6 : 0)
             opacity: root.open ? 1 : 0
             scale: root.open ? 1 : 0.88
             transformOrigin: Item.Top

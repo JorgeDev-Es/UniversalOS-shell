@@ -1123,7 +1123,7 @@ Item {
         id: workspacesButton
         readonly property bool isActive: TopPanelManager.activePanel === "workspaces"
         anchors.left: parent.left
-        anchors.leftMargin: root.onlyLeftPair ? 16 : 4
+        anchors.leftMargin: 12
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 34
