@@ -159,6 +159,14 @@ Singleton {
         root.close();
     }
 
+    function isPairedSwitch(fromPanel, toPanel) {
+        if ((fromPanel === "control" && toPanel === "notifications") || (fromPanel === "notifications" && toPanel === "control"))
+            return true;
+        if ((fromPanel === "center" && toPanel === "media") || (fromPanel === "media" && toPanel === "center"))
+            return true;
+        return false;
+    }
+
     function setTriggerHovered(panelId, hovered, screen) {
         if (hovered) {
             root.hoveredTrigger = panelId;
@@ -168,11 +176,15 @@ Singleton {
                 hoverOpenTimer.stop();
                 return;
             }
-            if (!Config.options.island.hoverExpand || root.hoverSuppressed)
+            if (!Config.options.island.hoverExpand)
                 return;
-            if (root.activePanel.length > 0 && root.pinned)
+            const allowOverMenu = (panelId === "workspaces") && GlobalMenu.barActive && !GlobalMenu.isOpen;
+            if (root.hoverSuppressed && !allowOverMenu)
                 return;
-            hoverOpenTimer.interval = root.activePanel.length > 0 ? 120 : 300;
+            const paired = root.isPairedSwitch(root.activePanel, panelId);
+            if (root.activePanel.length > 0 && root.pinned && !paired)
+                return;
+            hoverOpenTimer.interval = (root.activePanel.length > 0 || allowOverMenu) ? 110 : 300;
             hoverOpenTimer.restart();
         } else {
             if (root.hoveredTrigger === panelId) {
@@ -206,12 +218,16 @@ Singleton {
         interval: 300
         repeat: false
         onTriggered: {
-            if (root.hoveredTrigger.length === 0 || root.hoverSuppressed)
+            if (root.hoveredTrigger.length === 0)
                 return;
+            const allowOverMenu = (root.hoveredTrigger === "workspaces") && GlobalMenu.barActive && !GlobalMenu.isOpen;
+            if (root.hoverSuppressed && !allowOverMenu)
+                return;
+            const keepPinned = root.pinned && root.isPairedSwitch(root.activePanel, root.hoveredTrigger);
             if (root.hoveredTrigger === "center")
-                root.openCenter("", root.hoveredTriggerScreen, false, false);
+                root.openCenter("", root.hoveredTriggerScreen, keepPinned, false);
             else
-                root.open(root.hoveredTrigger, root.hoveredTriggerScreen, false, false);
+                root.open(root.hoveredTrigger, root.hoveredTriggerScreen, keepPinned, false);
         }
     }
 

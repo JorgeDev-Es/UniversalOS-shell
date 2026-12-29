@@ -382,7 +382,7 @@ Item {
             anchors.topMargin: (root.keepHeaderStrip && (root.activePanel === "control" || root.activePanel === "notifications")) ? 6 : 0
             anchors.left: parent.left
             anchors.right: parent.right
-            height: root.open ? 38 : Math.max(38, root.height - root.promptHeight)
+            height: root.open ? 38 : Math.min(root.barHeight, Math.max(38, root.height - root.promptHeight))
             opacity: (root.open && !root.keepHeaderStrip) ? 0 : 1
             visible: opacity > 0.01
             enabled: !root.open || root.keepHeaderStrip
@@ -433,17 +433,23 @@ Item {
                 id: centerSheet
                 anchors.fill: parent
                 screenData: root.screenData
-                visible: root.shownPanel === "center"
+                opacity: root.shownPanel === "center" ? 1 : 0
+                visible: opacity > 0.01
+                enabled: root.shownPanel === "center"
                 active: (root.open || panelHolder.opacity > 0.01) && root.shownPanel === "center"
+                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
             }
 
             // Panel "control" (Super + N / Control Center)
             Loader {
                 id: controlLoader
                 anchors.fill: parent
-                visible: root.shownPanel === "control"
+                opacity: root.shownPanel === "control" ? 1 : 0
+                visible: opacity > 0.01
+                enabled: root.shownPanel === "control"
                 active: (root.settled && Config?.options.sidebar.keepRightSidebarLoaded)
                     || ((root.open || panelHolder.opacity > 0.01) && root.shownPanel === "control")
+                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
                 sourceComponent: SidebarRightContent {
                     embedded: true
@@ -459,23 +465,32 @@ Item {
                 id: notifSheet
                 anchors.fill: parent
                 maxHeight: Math.min(root.controlMaxHeight, Math.round(root.screenH * 0.58))
-                visible: root.shownPanel === "notifications"
+                opacity: root.shownPanel === "notifications" ? 1 : 0
+                visible: opacity > 0.01
+                enabled: root.shownPanel === "notifications"
+                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
             }
 
             // Panel "media" (Independent music pill next to clock / Playback controls)
             IslandMediaSheet {
                 id: mediaSheet
                 anchors.fill: parent
-                visible: root.shownPanel === "media"
+                opacity: root.shownPanel === "media" ? 1 : 0
+                visible: opacity > 0.01
+                enabled: root.shownPanel === "media"
                 active: (root.open || panelHolder.opacity > 0.01) && root.shownPanel === "media"
+                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
             }
 
             // Panel "workspaces" (Super + Tab / top-left grid_view button)
             Loader {
                 id: workspacesLoader
                 anchors.fill: parent
-                visible: root.shownPanel === "workspaces"
+                opacity: root.shownPanel === "workspaces" ? 1 : 0
+                visible: opacity > 0.01
+                enabled: root.shownPanel === "workspaces"
                 active: root.settled || ((root.open || panelHolder.opacity > 0.01) && root.shownPanel === "workspaces")
+                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
                 sourceComponent: OverviewWidget {
                     embedded: true
                     screen: root.screenData
