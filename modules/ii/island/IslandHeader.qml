@@ -273,6 +273,7 @@ Item {
 
         HoverHandler {
             id: centerTriggerHover
+            enabled: !root.hideCentreGroup
             onHoveredChanged: {
                 IslandController.notchHovered = hovered;
                 if (root.loadedState === "idle" && !centre.live)
@@ -416,6 +417,7 @@ Item {
 
         HoverHandler {
             id: mediaTriggerHover
+            enabled: !root.hideCentreGroup && !root.volumeInMediaSlot
             onHoveredChanged: {
                 if (hovered && !TopPanelManager.isOpen)
                     mediaTrigger.syncAnchor();
@@ -917,6 +919,7 @@ Item {
 
         HoverHandler {
             id: notifBtnHover
+            enabled: !root.hideRightGroup && !root.shownNotifBanner
             onHoveredChanged: TopPanelManager.setTriggerHovered("notifications", hovered, root.screenData)
         }
         Component.onDestruction: {
@@ -980,6 +983,7 @@ Item {
 
         HoverHandler {
             id: rightClusterHover
+            enabled: !root.hideRightGroup && !root.shownNotifBanner
             onHoveredChanged: TopPanelManager.setTriggerHovered("control", hovered, root.screenData)
         }
         Component.onDestruction: {
@@ -1140,6 +1144,7 @@ Item {
 
         HoverHandler {
             id: workspacesBtnHover
+            enabled: !root.hideLeftGroup
             onHoveredChanged: TopPanelManager.setTriggerHovered("workspaces", hovered, root.screenData)
         }
         Component.onDestruction: {
