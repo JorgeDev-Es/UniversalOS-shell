@@ -92,8 +92,9 @@ Scope {
                 // address sheet). The mask keeps everything outside the notch click-through.
                 anchors {
                     top: true
+                    left: true
+                    right: true
                 }
-                implicitWidth: 860
                 implicitHeight: 540 + IslandController.effectiveTopMargin
                 mask: Region {
                     item: islandContent

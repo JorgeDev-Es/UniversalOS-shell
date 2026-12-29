@@ -151,7 +151,8 @@ Item {
         ? Appearance.animationCurves.expressiveDefaultSpatial
         : (root.peekShowing ? Appearance.animationCurves.expressiveFastSpatial : Appearance.animationCurves.emphasizedDecel)
 
-    implicitWidth: root.open ? (root.view === "record" ? (root.recordMode === "saved" ? 520 : 660) : root.openGeometry.w) : root.headerGeometry.w
+    readonly property real horizontalMargin: Math.max(Config.options.island.topMargin, 8)
+    implicitWidth: root.open ? (root.view === "record" ? (root.recordMode === "saved" ? 520 : 660) : root.openGeometry.w) : Math.max(200, (root.screenData?.width ?? 1920) - 2 * root.horizontalMargin)
 
     readonly property bool timerRunning: IslandController.focusRunning
     // an app not answering: the prompt's body under the header
