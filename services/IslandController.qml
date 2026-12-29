@@ -947,7 +947,7 @@ Singleton {
     // ------------------------------------------------------------------ notifications
     Connections {
         target: Notifications
-        enabled: root.enabled && Config.options.island.states.notification
+        enabled: root.enabled
 
         function onNotify(notification) {
             if (Notifications.popupInhibited)

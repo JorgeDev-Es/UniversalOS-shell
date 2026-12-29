@@ -51,8 +51,7 @@ Scope {
         // CENTRE and the `notifications` IPC, and gating the whole panel off (which is what the
         // panel family did) left a default install with no centre at all, a screen corner that
         // toggled it into the void, and `ipc call notifications` answering nothing.
-        readonly property bool islandOwnsPopups: (Config.options.island.enable ?? false)
-            && (Config.options.island.states.notification ?? false)
+        readonly property bool islandOwnsPopups: Config.options.island.enable ?? false
         readonly property bool hasPopups: !root.islandOwnsPopups && Notifications.popupList.length > 0
         readonly property bool showing: root.hasPopups || root.centerOpen
 

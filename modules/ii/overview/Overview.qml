@@ -347,7 +347,8 @@ Scope {
                     if (!overviewScope.dontAutoCancelSearch) {
                         searchWidget.cancelSearch();
                     }
-                    GlobalFocusGrab.addDismissable(panelWindow);
+                    if (!GlobalStates.workspacesHoverOpened)
+                        GlobalFocusGrab.addDismissable(panelWindow);
                 }
             }
         }

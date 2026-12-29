@@ -141,6 +141,32 @@ Item {
     implicitWidth: root.fullWidth + 2 * root.fillet
     implicitHeight: root.fullHeight + IslandController.effectiveTopMargin
 
+    // Auto-close when opened via hover and the pointer leaves the overview card
+    // (only armed once the open animation has settled so Wayland surface handoff never closes it prematurely).
+    property bool pointerSeen: false
+    Timer {
+        id: overviewHoverCloseTimer
+        interval: 160
+        repeat: false
+        onTriggered: {
+            if (GlobalStates.workspacesHoverOpened && !overviewHover.hovered && !root.closing && root.openness >= 0.95) {
+                GlobalStates.workspacesHoverOpened = false;
+                GlobalStates.overviewOpen = false;
+            }
+        }
+    }
+    HoverHandler {
+        id: overviewHover
+        onHoveredChanged: {
+            if (hovered) {
+                root.pointerSeen = true;
+                overviewHoverCloseTimer.stop();
+            } else if (root.pointerSeen && root.openness >= 0.95 && GlobalStates.workspacesHoverOpened) {
+                overviewHoverCloseTimer.restart();
+            }
+        }
+    }
+
     DockedRect {
         id: sheet
         visible: !root.bodyHidden
@@ -161,44 +187,6 @@ Item {
         // It grows out of the notch, so it is the notch's body: the same frost. The layer's blur
         // (custom/rules.lua, xray) shows only the wallpaper behind it, never windows.
         color: IslandController.bodyColor
-
-        // Auto-close when opened via hover and the pointer leaves the overview card
-        property bool hoverArmed: false
-        Timer {
-            id: hoverArmTimer
-            interval: 260
-            repeat: false
-            onTriggered: {
-                sheet.hoverArmed = true;
-                if (GlobalStates.workspacesHoverOpened && !overviewHover.hovered)
-                    overviewHoverCloseTimer.restart();
-            }
-        }
-        Timer {
-            id: overviewHoverCloseTimer
-            interval: 160
-            repeat: false
-            onTriggered: {
-                if (GlobalStates.workspacesHoverOpened && !overviewHover.hovered && !root.closing) {
-                    GlobalStates.workspacesHoverOpened = false;
-                    GlobalStates.overviewOpen = false;
-                }
-            }
-        }
-        HoverHandler {
-            id: overviewHover
-            onHoveredChanged: {
-                if (hovered) {
-                    overviewHoverCloseTimer.stop();
-                } else if (sheet.hoverArmed && GlobalStates.workspacesHoverOpened) {
-                    overviewHoverCloseTimer.restart();
-                }
-            }
-        }
-        Component.onCompleted: {
-            if (GlobalStates.workspacesHoverOpened)
-                hoverArmTimer.restart();
-        }
 
         // Content is laid out at its final size and fades in as the sheet passes half way. It is cut
         // to the sheet only while the sheet grows, so a dragged tile is never cut afterwards.

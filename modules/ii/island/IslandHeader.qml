@@ -50,6 +50,10 @@ Item {
         && (IslandController.transientState === "reload" || IslandController.transientState === "greeting")
         && !GlobalStates.gridOver
         && !GlobalMenu.barActive
+    readonly property bool notifInRightSlot: IslandController.transientShowing
+        && IslandController.transientState === "notification"
+        && !GlobalStates.gridOver
+        && !GlobalMenu.barActive
     readonly property string displayUserName: {
         const raw = (SystemInfo.username && SystemInfo.username !== "user")
             ? SystemInfo.username
@@ -57,16 +61,87 @@ Item {
         return String(raw).trim().toUpperCase() || "USER";
     }
 
+    // Symmetric slide+fade state for the right side (Battery/Wi-Fi/BT + Bell <-> inline Notification)
+    property bool shownNotifBanner: false
+    property var shownNotifPayload: ({})
+    property real rightSwapOpacity: 1
+    property real rightSwapOffsetY: 0
+
+    function syncNotifSnapshot() {
+        root.shownNotifBanner = root.notifInRightSlot;
+        if (root.notifInRightSlot)
+            root.shownNotifPayload = Object.assign({}, IslandController.payload ?? ({}));
+    }
+
+    Component.onCompleted: root.syncNotifSnapshot()
+
     onNotchStateChanged: {
-        // Keep the wings stationary for volume/track/reload/greeting because the centre clock
-        // and media slot handle them without wiping the action bar.
+        // Keep the wings stationary for volume/track/reload/greeting/notification because dedicated slots
+        // handle them inside the top bar without wiping the action bar.
         if ((root.notchState === "volume"
-                || (GlobalMenu.enabled && ["track", "reload", "greeting"].includes(root.notchState)))
+                || (GlobalMenu.enabled && ["track", "reload", "greeting", "notification"].includes(root.notchState)))
                 && root.loadedState === "idle")
             return;
         if (root.notchState === "idle" && root.loadedState === "idle")
             return;
         root.swapWings();
+    }
+
+    onNotifInRightSlotChanged: {
+        if (root.notifInRightSlot !== root.shownNotifBanner)
+            rightSlotSwapAnim.restart();
+    }
+
+    Connections {
+        target: IslandController
+        function onPayloadChanged() {
+            if (root.notifInRightSlot && root.shownNotifBanner)
+                rightSlotSwapAnim.restart();
+        }
+    }
+
+    SequentialAnimation {
+        id: rightSlotSwapAnim
+        ParallelAnimation {
+            NumberAnimation {
+                target: root
+                property: "rightSwapOpacity"
+                to: 0
+                duration: 85
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                target: root
+                property: "rightSwapOffsetY"
+                to: -5
+                duration: 85
+                easing.type: Easing.OutCubic
+            }
+        }
+        ScriptAction {
+            script: {
+                root.syncNotifSnapshot();
+                root.rightSwapOffsetY = 5;
+            }
+        }
+        ParallelAnimation {
+            NumberAnimation {
+                target: root
+                property: "rightSwapOpacity"
+                to: 1
+                duration: 185
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+            }
+            NumberAnimation {
+                target: root
+                property: "rightSwapOffsetY"
+                to: 0
+                duration: 185
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+            }
+        }
     }
     onIdleSubChanged: if (root.notchState === "idle") root.swapWings()
 
@@ -689,6 +764,117 @@ Item {
     }
     readonly property color recordRed: "#e8705e"
 
+    // Inline notification banner inside the top bar (replaces rightCluster + notifButton)
+    Item {
+        id: inlineNotifBanner
+        clip: true
+        readonly property var payload: root.shownNotifPayload ?? ({})
+        readonly property string summary: String(payload.summary ?? "").replace(/\s+/g, " ").trim()
+        readonly property string body: String(payload.body ?? "").replace(/\s+/g, " ").trim()
+        readonly property string appName: String(payload.appName ?? "").trim()
+        readonly property string iconSource: {
+            const ic = String(payload.appIcon ?? "").trim();
+            if (ic.length > 0) {
+                if (ic.startsWith("file://")) return ic;
+                if (ic.startsWith("/")) return `file://${ic}`;
+                const p = Quickshell.iconPath(ic, "");
+                if (p.length > 0) return p;
+            }
+            if (appName.length > 0) {
+                const g = AppSearch.guessIcon(appName);
+                if (g && g.length > 0) return Quickshell.iconPath(g, "");
+            }
+            return "";
+        }
+        readonly property real leftBound: mediaTrigger.visible
+            ? (mediaTrigger.x + mediaTrigger.width + 14)
+            : (centerTrigger.x + centerTrigger.width + 14)
+        readonly property real maxW: Math.max(120, Math.min(460, root.width - 12 - inlineNotifBanner.leftBound))
+
+        anchors.right: parent.right
+        anchors.rightMargin: 8
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: Math.min(inlineNotifBanner.maxW, notifBannerRow.implicitWidth + 20)
+        visible: !GlobalStates.gridOver && root.shownNotifBanner
+        opacity: GlobalMenu.barActive ? 0 : root.rightSwapOpacity
+        enabled: visible && !GlobalMenu.barActive
+        transform: Translate {
+            y: root.rightSwapOffsetY
+        }
+
+        GlassHoverPill {
+            anchors.fill: parent
+            anchors.topMargin: 5
+            anchors.bottomMargin: 5
+            active: false
+            hovered: notifBannerMouse.containsMouse
+        }
+
+        MouseArea {
+            id: notifBannerMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: event => {
+                IslandController.dismiss();
+                if (event.button === Qt.LeftButton)
+                    TopPanelManager.open("notifications", root.screenData, true, false);
+            }
+        }
+
+        Row {
+            id: notifBannerRow
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            spacing: 7
+
+            IconImage {
+                visible: inlineNotifBanner.iconSource.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                implicitSize: 16
+                source: inlineNotifBanner.iconSource
+                smooth: true
+                mipmap: true
+            }
+
+            MaterialSymbol {
+                visible: inlineNotifBanner.iconSource.length === 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: "notifications_active"
+                iconSize: 16
+                color: Appearance.colors.colPrimary
+            }
+
+            StyledText {
+                id: notifSummaryText
+                anchors.verticalCenter: parent.verticalCenter
+                text: inlineNotifBanner.summary.length > 0 ? inlineNotifBanner.summary : inlineNotifBanner.appName
+                font.family: Appearance.font.family.main
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+                color: Tacit.inkMain
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                width: Math.min(implicitWidth, Math.max(80, inlineNotifBanner.maxW - 44))
+            }
+
+            StyledText {
+                visible: inlineNotifBanner.body.length > 0 && notifSummaryText.width < inlineNotifBanner.maxW - 90
+                anchors.verticalCenter: parent.verticalCenter
+                text: `· ${inlineNotifBanner.body}`
+                font.family: Appearance.font.family.main
+                font.pixelSize: 13
+                color: Tacit.inkSec
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                width: Math.min(implicitWidth, Math.max(0, inlineNotifBanner.maxW - notifSummaryText.width - 52))
+            }
+        }
+    }
+
     // Separate top-right Notification button (to the right of the battery group).
     // Hovering (300ms) or clicking morphs the top bar into the Notification Center.
     Item {
@@ -700,9 +886,12 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 30
-        visible: !GlobalStates.gridOver
-        opacity: GlobalMenu.barActive ? 0 : 1
-        enabled: !GlobalMenu.barActive
+        visible: !GlobalStates.gridOver && !root.shownNotifBanner
+        opacity: GlobalMenu.barActive ? 0 : root.rightSwapOpacity
+        enabled: !GlobalMenu.barActive && !root.shownNotifBanner
+        transform: Translate {
+            y: root.rightSwapOffsetY
+        }
         Behavior on opacity { NumberAnimation { duration: 140 } }
 
         GlassHoverPill {
@@ -760,9 +949,12 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: rightClusterRow.implicitWidth + 20
-        visible: !GlobalStates.gridOver
-        opacity: GlobalMenu.barActive ? 0 : 1
-        enabled: !GlobalMenu.barActive
+        visible: !GlobalStates.gridOver && !root.shownNotifBanner
+        opacity: GlobalMenu.barActive ? 0 : root.rightSwapOpacity
+        enabled: !GlobalMenu.barActive && !root.shownNotifBanner
+        transform: Translate {
+            y: root.rightSwapOffsetY
+        }
         Behavior on opacity { NumberAnimation { duration: 140 } }
 
         GlassHoverPill {
@@ -915,10 +1107,10 @@ Item {
         id: workspacesButton
         readonly property bool isActive: GlobalStates.gridOver
         anchors.left: parent.left
-        anchors.leftMargin: 6
+        anchors.leftMargin: 4
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        width: 30
+        width: 34
         visible: !GlobalStates.gridOver
 
         GlassHoverPill {
@@ -926,7 +1118,7 @@ Item {
             anchors.topMargin: 5
             anchors.bottomMargin: 5
             active: workspacesButton.isActive
-            hovered: workspacesBtnHover.hovered
+            hovered: workspacesBtnMouse.containsMouse
         }
 
         Timer {
@@ -934,7 +1126,7 @@ Item {
             interval: 220
             repeat: false
             onTriggered: {
-                if (!workspacesBtnHover.hovered || GlobalStates.gridOver || GlobalStates.screenLocked)
+                if (!workspacesBtnMouse.containsMouse || GlobalStates.gridOver || GlobalStates.screenLocked)
                     return;
                 GlobalMenu.close();
                 TopPanelManager.close();
@@ -942,19 +1134,13 @@ Item {
             }
         }
 
-        HoverHandler {
-            id: workspacesBtnHover
-            onHoveredChanged: {
-                if (hovered)
-                    workspacesHoverTimer.restart();
-                else
-                    workspacesHoverTimer.stop();
-            }
-        }
-
         MouseArea {
+            id: workspacesBtnMouse
             anchors.fill: parent
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            onEntered: workspacesHoverTimer.restart()
+            onExited: workspacesHoverTimer.stop()
             onClicked: {
                 workspacesHoverTimer.stop();
                 GlobalMenu.close();
@@ -967,7 +1153,7 @@ Item {
             anchors.centerIn: parent
             text: "grid_view"
             iconSize: 18
-            color: (workspacesButton.isActive || workspacesBtnHover.hovered) ? Tacit.inkMain : Tacit.inkSec
+            color: (workspacesButton.isActive || workspacesBtnMouse.containsMouse) ? Tacit.inkMain : Tacit.inkSec
         }
     }
 
@@ -1038,7 +1224,7 @@ Item {
         case "workspace":
             return workspaceLabelWing;
         case "notification":
-            return notificationTextWing;
+            return GlobalMenu.enabled ? globalMenuWing : notificationTextWing;
         case "notAnswering":    // the prompt under the header says it all
         case "recordSheet":     // the time alone over the recording's choice or card
             return null;
@@ -1080,7 +1266,7 @@ Item {
         case "workspace":
             return workspaceNumeralWing;
         case "notification":
-            return notificationAppWing;
+            return GlobalMenu.enabled ? null : notificationAppWing;
         case "wallpaper":
             return undoPillWing;
         case "window":
