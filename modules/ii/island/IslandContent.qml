@@ -128,7 +128,7 @@ Item {
     readonly property real targetWidth: root.open
         ? root.activeSpec.width
         : (root.menuShrunk && GlobalMenu.actionBarWidth > 0
-            ? Math.min(root.restingWidth, Math.max(150, GlobalMenu.actionBarWidth + 52))
+            ? Math.min(root.restingWidth, Math.max(150, GlobalMenu.actionBarWidth + 68))
             : root.restingWidth)
     readonly property real promptHeight: root.peekShowing && root.headerState === "notAnswering" ? 108 : 0
     readonly property real targetHeight: root.open ? root.activeSpec.height : (root.barHeight + root.promptHeight)
@@ -149,12 +149,16 @@ Item {
         return Math.round((root.screenW - w) / 2);
     }
 
-    readonly property int geometryDuration: (root.open || root.menuShrunk)
+    readonly property int geometryDuration: root.open
         ? Appearance.animationCurves.expressiveDefaultSpatialDuration
-        : ((root.peekShowing || root.barHoverBoost) ? Appearance.animationCurves.expressiveFastSpatialDuration : 260)
-    readonly property list<real> geometryCurve: (root.open || root.menuShrunk)
+        : (root.menuShrunk
+            ? 360
+            : ((root.peekShowing || root.barHoverBoost) ? Appearance.animationCurves.expressiveFastSpatialDuration : 260))
+    readonly property list<real> geometryCurve: root.open
         ? Appearance.animationCurves.expressiveDefaultSpatial
-        : ((root.peekShowing || root.barHoverBoost) ? Appearance.animationCurves.expressiveFastSpatial : Appearance.animationCurves.emphasizedDecel)
+        : (root.menuShrunk
+            ? Appearance.animationCurves.emphasizedDecel
+            : ((root.peekShowing || root.barHoverBoost) ? Appearance.animationCurves.expressiveFastSpatial : Appearance.animationCurves.emphasizedDecel))
 
     readonly property real targetY: IslandController.effectiveTopMargin - (root.open ? 0 : (root.barHeight - 38) / 2)
 
@@ -182,9 +186,11 @@ Item {
     }
     Behavior on width {
         NumberAnimation {
-            duration: root.geometryDuration
+            duration: root.open ? Appearance.animationCurves.expressiveDefaultSpatialDuration : (root.menuShrunk ? 340 : 260)
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.geometryCurve
+            easing.bezierCurve: root.open
+                ? Appearance.animationCurves.expressiveDefaultSpatial
+                : Appearance.animationCurves.emphasizedDecel
         }
     }
     Behavior on height {

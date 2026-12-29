@@ -1383,7 +1383,7 @@ Item {
         anchors.left: workspacesButton.right
         anchors.leftMargin: 4
         width: (GlobalMenu.barActive || root.onlyLeftPair)
-            ? Math.max(0, root.width - (workspacesButton.x + workspacesButton.width + 14))
+            ? Math.max(0, root.width - (workspacesButton.x + workspacesButton.width + 10))
             : Math.max(0, (shelfTrigger.visible ? shelfTrigger.x : centerTrigger.x) - (workspacesButton.x + workspacesButton.width + 12))
         anchors.verticalCenter: parent.verticalCenter
         height: 28
@@ -1479,7 +1479,7 @@ Item {
         case "brief":
             return briefRightWing;
         case "workspace":
-            return workspaceNumeralWing;
+            return null;
         case "notification":
             return GlobalMenu.enabled ? null : notificationAppWing;
         case "wallpaper":
@@ -2308,21 +2308,10 @@ Item {
     Component {
         id: workspaceLabelWing
         Item {
-            MaterialSymbol {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                text: "grid_view"
-                iconSize: 16
-                color: IslandController.subtextColor
-            }
-        }
-    }
-    Component {
-        id: workspaceNumeralWing
-        Item {
             StripNum {
                 id: numeral
-                anchors.right: parent.right
+                anchors.left: parent.left
+                anchors.leftMargin: 4
                 anchors.verticalCenter: parent.verticalCenter
                 point: true
                 text: IslandController.payload?.number ?? 0
