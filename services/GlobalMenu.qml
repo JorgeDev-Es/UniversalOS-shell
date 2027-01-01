@@ -410,6 +410,7 @@ Singleton {
     property bool barFocused: false
     property int highlightedTopIndex: -1
     property real openMenuX: 0
+    property real openMenuWidth: 58
     property ShellScreen openScreen: null
     property var openMenuItems: []
     property var submenuCache: ({})
@@ -456,6 +457,7 @@ Singleton {
     property bool hoverOpened: false
     property var pendingHoverItem: null
     property real pendingHoverX: 0
+    property real pendingHoverWidth: 58
     property ShellScreen pendingHoverScreen: null
 
     Timer {
@@ -468,11 +470,12 @@ Singleton {
             const item = root.pendingHoverItem;
             root.openScreen = root.pendingHoverScreen;
             root.openMenuX = root.pendingHoverX;
-            root.openMenuId = item.id;
+            root.openMenuWidth = root.pendingHoverWidth;
             root.barFocused = true;
             root.hoverOpened = true;
             root.highlightedTopIndex = root.indexForMenuId(item.id);
             root.openMenuItems = root.submenuCache[String(item.id)] ?? item.children ?? [];
+            root.openMenuId = item.id;
             if (!item.isBuiltin && root.protocol === "dbusmenu")
                 root.send({ cmd: "aboutToShow", id: item.id });
             else if (item.isBuiltin)
@@ -494,9 +497,8 @@ Singleton {
         if (root.barHovered) {
             hoverCloseTimer.stop();
             barCollapseTimer.stop();
-            root.barEngaged = true;
-            if (TopPanelManager.activePanel === "workspaces" && !TopPanelManager.pinned)
-                TopPanelManager.close();
+            if (!TopPanelManager.isOpen)
+                root.barEngaged = true;
         } else {
             hoverOpenTimer.stop();
             if (root.hoverOpened && !root.dropdownHovered)
@@ -678,9 +680,9 @@ Singleton {
         ]);
     }
 
-    function registerTopButtonX(index, xPos, screen) {
+    function registerTopButtonX(index, xPos, screen, width) {
         const next = Object.assign({}, root.topButtonPositions);
-        next[String(index)] = { x: xPos, screen: screen };
+        next[String(index)] = { x: xPos, screen: screen, w: (width > 0 ? width : 58) };
         root.topButtonPositions = next;
     }
 
@@ -732,13 +734,15 @@ Singleton {
         const item = root.allTopItems[index];
         const pos = root.topButtonPositions[String(index)];
         const xPos = pos?.x ?? (index * 56 + 12);
+        const wPos = pos?.w ?? 58;
         const screen = pos?.screen ?? root.openScreen ?? Quickshell.screens[0] ?? null;
         root.highlightedTopIndex = index;
         root.barFocused = true;
         root.openScreen = screen;
         root.openMenuX = xPos;
-        root.openMenuId = item.id;
+        root.openMenuWidth = wPos;
         root.openMenuItems = root.submenuCache[String(item.id)] ?? item.children ?? [];
+        root.openMenuId = item.id;
         if (!item.isBuiltin && root.protocol === "dbusmenu")
             root.send({ cmd: "aboutToShow", id: item.id });
         else if (item.isBuiltin)
@@ -898,7 +902,7 @@ Singleton {
         }
     }
 
-    function openTopMenu(item, xPos, screen) {
+    function openTopMenu(item, xPos, screen, width) {
         if (!item)
             return;
         hoverOpenTimer.stop();
@@ -915,23 +919,24 @@ Singleton {
         root.hoverOpened = false;
         root.openScreen = screen;
         root.openMenuX = xPos;
-        root.openMenuId = item.id;
+        root.openMenuWidth = width > 0 ? width : 58;
         root.barFocused = true;
         root.highlightedTopIndex = root.indexForMenuId(item.id);
         root.openMenuItems = root.submenuCache[String(item.id)] ?? item.children ?? [];
+        root.openMenuId = item.id;
         if (!item.isBuiltin && root.protocol === "dbusmenu")
             root.send({ cmd: "aboutToShow", id: item.id });
         else if (item.isBuiltin)
             root.loadKeybindingsForCurrentApp();
     }
 
-    function hoverTopMenu(item, xPos, screen) {
+    function hoverTopMenu(item, xPos, screen, width) {
         if (!item || !root.enabled)
             return;
         hoverCloseTimer.stop();
         if (root.isOpen) {
             hoverOpenTimer.stop();
-            root.switchTopMenu(item, xPos, screen);
+            root.switchTopMenu(item, xPos, screen, width);
             return;
         }
         if (!root.canHoverOpen) {
@@ -941,6 +946,7 @@ Singleton {
         }
         root.pendingHoverItem = item;
         root.pendingHoverX = xPos;
+        root.pendingHoverWidth = width > 0 ? width : 58;
         root.pendingHoverScreen = screen;
         hoverOpenTimer.restart();
     }
@@ -950,17 +956,18 @@ Singleton {
         root.pendingHoverItem = null;
     }
 
-    function switchTopMenu(item, xPos, screen) {
+    function switchTopMenu(item, xPos, screen, width) {
         if (!root.isOpen || !item || root.openMenuId === item.id)
             return;
         hoverOpenTimer.stop();
         hoverCloseTimer.stop();
         root.openScreen = screen;
         root.openMenuX = xPos;
-        root.openMenuId = item.id;
+        root.openMenuWidth = width > 0 ? width : 58;
         root.barFocused = true;
         root.highlightedTopIndex = root.indexForMenuId(item.id);
         root.openMenuItems = root.submenuCache[String(item.id)] ?? item.children ?? [];
+        root.openMenuId = item.id;
         if (!item.isBuiltin && root.protocol === "dbusmenu")
             root.send({ cmd: "aboutToShow", id: item.id });
     }
@@ -1028,7 +1035,7 @@ Singleton {
         root.barFocused = false;
         root.highlightedTopIndex = -1;
         root.openMenuItems = [];
-        if (root.barHovered)
+        if (root.barHovered && !TopPanelManager.isOpen)
             root.barEngaged = true;
         else
             root.barEngaged = false;

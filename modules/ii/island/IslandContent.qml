@@ -4,7 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Widgets
-import UniversalOS.Kit
 import qs
 import qs.services
 import qs.modules.common
@@ -38,9 +37,42 @@ Item {
     readonly property string activePanel: root.open ? TopPanelManager.activePanel : ""
     property string shownPanel: ""
 
+    property string prevShownPanel: ""
+    property real crossContentAlpha: 1.0
     onActivePanelChanged: {
-        if (root.activePanel.length > 0)
+        if (root.activePanel.length > 0) {
+            const hadPrev = root.shownPanel.length > 0 && root.shownPanel !== root.activePanel;
+            const paired = hadPrev && TopPanelManager.isPairedSwitch(root.shownPanel, root.activePanel);
+            root.prevShownPanel = root.shownPanel;
             root.shownPanel = root.activePanel;
+            if (hadPrev && !paired) {
+                crossGroupFadeAnim.restart();
+            } else {
+                crossGroupFadeAnim.stop();
+                root.crossContentAlpha = 1.0;
+            }
+        } else {
+            crossGroupFadeAnim.stop();
+            root.crossContentAlpha = 1.0;
+        }
+        TopPanelManager.syncHoveredPanel(root.activePanel, morphHover.hovered);
+    }
+
+    SequentialAnimation {
+        id: crossGroupFadeAnim
+        ScriptAction {
+            script: root.crossContentAlpha = 0.0
+        }
+        PauseAnimation {
+            duration: 130
+        }
+        NumberAnimation {
+            target: root
+            property: "crossContentAlpha"
+            to: 1.0
+            duration: 170
+            easing.type: Easing.OutCubic
+        }
     }
 
     // Preload Control Center after shell settles so morphing into Super+N is instant
@@ -60,9 +92,9 @@ Item {
     readonly property real horizontalMargin: Math.max(Config.options.island.topMargin, 8)
     readonly property real restingWidth: Math.max(200, root.screenW - 2 * root.horizontalMargin)
 
-    readonly property real controlWidth: Kit.tokens.height.action * 7 + Kit.tokens.space.s * 6 + Kit.tokens.space.l * 2
+    readonly property real controlWidth: Appearance.sizes.notificationPopupWidth
     readonly property real controlMaxHeight: Math.max(260, root.screenH - IslandController.effectiveTopMargin - 24)
-    readonly property real controlHeight: Math.min(root.controlMaxHeight, Math.max(240, controlLoader.item?.implicitHeight ?? 520))
+    readonly property real controlHeight: Math.min(root.controlMaxHeight, Math.max(240, controlLoader.item?.implicitHeight ?? 440))
 
     // Extensible panel geometry registry
     function specFor(panelId) {
@@ -93,7 +125,7 @@ Item {
             return {
                 align: "right",
                 width: Math.min(root.controlWidth, root.restingWidth),
-                height: Math.min(root.controlMaxHeight, root.controlHeight + 42),
+                height: Math.min(root.controlMaxHeight, root.controlHeight + 44),
                 radius: lg ? 38 : 30
             };
         case "notifications":
@@ -162,51 +194,192 @@ Item {
 
     readonly property real targetY: IslandController.effectiveTopMargin - (root.open ? 0 : (root.barHeight - 38) / 2)
 
-    // Animated morph geometry — single Liquid Glass silhouette transforms smoothly between bar and panel
-    x: root.targetX
-    y: root.targetY
-    width: root.targetWidth
-    height: root.targetHeight
-    property real radius: root.targetRadius
-    property real fillet: root.open ? 0 : root.headerGeometry.f
+    // Unified single-clock morph geometry: all 5 properties (x, y, width, height, radius)
+    // always share ONE curve & duration so right-aligned, center-aligned, and left-aligned
+    // triggers never drift sideways mid-transition and stale-curve races are impossible.
+    property bool morphReady: false
+    property real morphT: 1.0
+    property real fromX: 8
+    property real fromY: 8
+    property real fromW: 1904
+    property real fromH: 38
+    property real fromR: 19
+    property real goalX: 8
+    property real goalY: 8
+    property real goalW: 1904
+    property real goalH: 38
+    property real goalR: 19
+    property int morphDuration: 280
+    property list<real> morphCurve: [0.22, 1.0, 0.36, 1.0, 1, 1]
+    property bool wasOpenForMorph: false
+    property real lastTargetWForMorph: 1904
+    property real lastTargetHForMorph: 38
+    property string lastPanelForMorph: ""
 
-    Behavior on x {
-        NumberAnimation {
-            duration: root.geometryDuration
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.geometryCurve
+    // Frame-synced Liquid Glass rect pushed via FrameAnimation so Hyprland's UDP glass
+    // stays aligned with Qt's committed Wayland buffer during fast horizontal morphs.
+    property real glassX: 8
+    property real glassY: 8
+    property real glassW: 1904
+    property real glassH: 38
+    property real glassR: 19
+
+    function syncGlass() {
+        root.glassX = root.p1GlassX = root.p2GlassX = root.x;
+        root.glassY = root.p1GlassY = root.p2GlassY = root.y;
+        root.glassW = root.p1GlassW = root.p2GlassW = root.width;
+        root.glassH = root.p1GlassH = root.p2GlassH = root.height;
+        root.glassR = root.p1GlassR = root.p2GlassR = root.radius;
+    }
+
+    property bool morphScheduled: false
+    function scheduleMorph() {
+        if (!root.morphReady || root.morphScheduled)
+            return;
+        root.morphScheduled = true;
+        Qt.callLater(root.runMorph);
+    }
+
+    function runMorph() {
+        root.morphScheduled = false;
+        const tx = root.targetX;
+        const ty = root.targetY;
+        const tw = root.targetWidth;
+        const th = root.targetHeight;
+        const tr = root.targetRadius;
+
+        const changed = Math.abs(tx - root.goalX) > 0.25
+            || Math.abs(ty - root.goalY) > 0.25
+            || Math.abs(tw - root.goalW) > 0.25
+            || Math.abs(th - root.goalH) > 0.25
+            || Math.abs(tr - root.goalR) > 0.25;
+        if (!changed)
+            return;
+
+        const widthChanged = Math.abs(tw - root.goalW) > 1.0 || Math.abs(tx - root.goalX) > 1.0;
+        const paired = root.wasOpenForMorph && root.open && TopPanelManager.isPairedSwitch(root.lastPanelForMorph, root.activePanel);
+
+        if (root.open && !root.wasOpenForMorph) {
+            root.morphDuration = 320;
+            root.morphCurve = [0.22, 1.0, 0.36, 1.0, 1, 1];
+        } else if (root.open && paired) {
+            root.morphDuration = 260;
+            root.morphCurve = [0.22, 1.0, 0.36, 1.0, 1, 1];
+        } else if (root.open) {
+            root.morphDuration = 300;
+            root.morphCurve = [0.38, 0.0, 0.18, 1.0, 1, 1];
+        } else if (root.menuShrunk) {
+            root.morphDuration = 320;
+            root.morphCurve = [0.22, 1.0, 0.36, 1.0, 1, 1];
+        } else if (widthChanged) {
+            root.morphDuration = 280;
+            root.morphCurve = [0.22, 1.0, 0.36, 1.0, 1, 1];
+        } else {
+            root.morphDuration = 170;
+            root.morphCurve = Appearance.animationCurves.expressiveFastEffects;
+        }
+
+        root.wasOpenForMorph = root.open;
+        root.lastPanelForMorph = root.activePanel;
+        root.lastTargetWForMorph = tw;
+        root.lastTargetHForMorph = th;
+
+        morphAnim.stop();
+        root.fromX = root.x;
+        root.fromY = root.y;
+        root.fromW = root.width;
+        root.fromH = root.height;
+        root.fromR = root.radius;
+        root.goalX = tx;
+        root.goalY = ty;
+        root.goalW = tw;
+        root.goalH = th;
+        root.goalR = tr;
+        root.morphT = 0;
+        morphAnim.restart();
+    }
+
+    NumberAnimation {
+        id: morphAnim
+        target: root
+        property: "morphT"
+        from: 0
+        to: 1
+        duration: root.morphDuration
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: root.morphCurve
+    }
+
+    onTargetXChanged: root.scheduleMorph()
+    onTargetYChanged: root.scheduleMorph()
+    onTargetWidthChanged: root.scheduleMorph()
+    onTargetHeightChanged: root.scheduleMorph()
+    onTargetRadiusChanged: root.scheduleMorph()
+
+    Component.onCompleted: {
+        root.fromX = root.goalX = root.glassX = root.p1GlassX = root.p2GlassX = root.targetX;
+        root.fromY = root.goalY = root.glassY = root.p1GlassY = root.p2GlassY = root.targetY;
+        root.fromW = root.goalW = root.glassW = root.p1GlassW = root.p2GlassW = root.targetWidth;
+        root.fromH = root.goalH = root.glassH = root.p1GlassH = root.p2GlassH = root.targetHeight;
+        root.fromR = root.goalR = root.glassR = root.p1GlassR = root.p2GlassR = root.targetRadius;
+        root.wasOpenForMorph = root.open;
+        root.lastPanelForMorph = root.activePanel;
+        root.morphT = 1.0;
+        root.morphReady = true;
+    }
+
+    // Push Liquid Glass rect synced via FrameAnimation (GUI-thread safe) using a
+    // 2-frame queue to match Qt's triple-buffered Vulkan swapchain (presentation mode 2),
+    // and let the queue drain naturally after morphAnim stops so the final frame lands in lockstep.
+    property real p1GlassX: 8
+    property real p1GlassY: 8
+    property real p1GlassW: 1904
+    property real p1GlassH: 38
+    property real p1GlassR: 19
+    property real p2GlassX: 8
+    property real p2GlassY: 8
+    property real p2GlassW: 1904
+    property real p2GlassH: 38
+    property real p2GlassR: 19
+
+    FrameAnimation {
+        id: glassSyncFrame
+        running: morphAnim.running
+            || Math.abs(root.glassX - root.x) > 0.1
+            || Math.abs(root.glassY - root.y) > 0.1
+            || Math.abs(root.glassW - root.width) > 0.1
+            || Math.abs(root.glassH - root.height) > 0.1
+            || Math.abs(root.glassR - root.radius) > 0.1
+            || Math.abs(root.p1GlassX - root.x) > 0.1
+            || Math.abs(root.p1GlassW - root.width) > 0.1
+            || Math.abs(root.p2GlassX - root.x) > 0.1
+            || Math.abs(root.p2GlassW - root.width) > 0.1
+        onTriggered: {
+            root.glassX = 0.5 * (root.p1GlassX + root.p2GlassX);
+            root.glassY = 0.5 * (root.p1GlassY + root.p2GlassY);
+            root.glassW = 0.5 * (root.p1GlassW + root.p2GlassW);
+            root.glassH = 0.5 * (root.p1GlassH + root.p2GlassH);
+            root.glassR = 0.5 * (root.p1GlassR + root.p2GlassR);
+            root.p2GlassX = root.p1GlassX;
+            root.p2GlassY = root.p1GlassY;
+            root.p2GlassW = root.p1GlassW;
+            root.p2GlassH = root.p1GlassH;
+            root.p2GlassR = root.p1GlassR;
+            root.p1GlassX = root.x;
+            root.p1GlassY = root.y;
+            root.p1GlassW = root.width;
+            root.p1GlassH = root.height;
+            root.p1GlassR = root.radius;
         }
     }
-    Behavior on y {
-        NumberAnimation {
-            duration: root.geometryDuration
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.geometryCurve
-        }
-    }
-    Behavior on width {
-        NumberAnimation {
-            duration: root.open ? Appearance.animationCurves.expressiveDefaultSpatialDuration : (root.menuShrunk ? 340 : 260)
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.open
-                ? Appearance.animationCurves.expressiveDefaultSpatial
-                : Appearance.animationCurves.emphasizedDecel
-        }
-    }
-    Behavior on height {
-        NumberAnimation {
-            duration: root.geometryDuration
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.geometryCurve
-        }
-    }
-    Behavior on radius {
-        NumberAnimation {
-            duration: root.geometryDuration
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.geometryCurve
-        }
-    }
+
+    // Animated morph geometry — single Liquid Glass silhouette transforms smoothly between bar and panel
+    x: root.fromX + (root.goalX - root.fromX) * root.morphT
+    y: root.fromY + (root.goalY - root.fromY) * root.morphT
+    width: root.fromW + (root.goalW - root.fromW) * root.morphT
+    height: root.fromH + (root.goalH - root.fromH) * root.morphT
+    property real radius: root.fromR + (root.goalR - root.fromR) * root.morphT
+    property real fillet: root.open ? 0 : root.headerGeometry.f
 
     // Keyboard focus when opened by hotkey/click
     focus: root.open && TopPanelManager.pinned
@@ -260,10 +433,14 @@ Item {
         }
     }
 
-    // Single live Liquid Glass surface tracking root.x / root.width / root.height EVERY frame
+    // Single live Liquid Glass surface driven by the 2-frame queued glass* rect so Hyprland's UDP glass
+    // stays aligned with the committed Wayland buffer during fast horizontal morphs.
     DockedRect {
         id: background
-        anchors.fill: parent
+        x: root.glassX - root.x
+        y: root.glassY - root.y
+        width: root.glassW
+        height: root.glassH
         visible: !GlobalStates.gridOver
         floating: Appearance.liquidGlass.enabled
         glassMode: Appearance.liquidGlass.mode
@@ -272,8 +449,8 @@ Item {
         useCompositorPlugin: Appearance.liquidGlass.enabled && root.windowVisible && !GlobalStates.gridOver
         compositorId: "shell:island:" + (root.screenData?.name ?? "default")
         compositorMonitor: root.screenData?.name ?? ""
-        compositorX: (root.monitorData?.x ?? 0) + root.x
-        compositorY: (root.monitorData?.y ?? 0) + root.y
+        compositorX: (root.monitorData?.x ?? 0) + root.glassX
+        compositorY: (root.monitorData?.y ?? 0) + root.glassY
         shadowEnabled: root.open
         interactive: false
         designUnit: 0.85
@@ -281,7 +458,7 @@ Item {
         dropletEnabled: false
         dropletAngle: 0.0
         dropletSizeRatio: 0.36
-        cornerRadius: root.radius
+        cornerRadius: root.glassR
         fillet: Appearance.liquidGlass.enabled ? 0 : root.fillet
         color: IslandController.bodyColor
         Behavior on color {
@@ -396,7 +573,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             height: root.open ? 38 : Math.min(root.barHeight, Math.max(38, root.height - root.promptHeight))
-            opacity: (root.open && !root.keepHeaderStrip) ? 0 : 1
+            opacity: (root.open && !root.keepHeaderStrip) ? 0 : (crossGroupFadeAnim.running ? root.crossContentAlpha : 1)
             visible: opacity > 0.01
             enabled: !root.open || root.keepHeaderStrip
 
@@ -405,6 +582,7 @@ Item {
             }
 
             Behavior on opacity {
+                enabled: !crossGroupFadeAnim.running
                 NumberAnimation {
                     duration: root.open ? 110 : 180
                     easing.type: Easing.OutCubic
@@ -416,26 +594,33 @@ Item {
                 anchors.fill: parent
                 notchState: root.headerState
                 screenData: root.screenData
+                hostRestingWidth: root.restingWidth
+                hostClosingFrom: !root.open ? root.shownPanel : ""
             }
         }
 
-        // Layer 2: Active morphed panel content (fades & scales cleanly in from top)
+        // Layer 2: Active morphed panel content (fades & subtly scales in from top without overshoot)
         Item {
             id: panelHolder
             anchors.fill: parent
-            opacity: root.open ? 1 : 0
-            scale: root.open ? 1 : 0.88
+            opacity: root.open ? root.crossContentAlpha : 0
+            scale: root.open ? 1 : 0.96
             transformOrigin: Item.Top
             visible: opacity > 0.01
 
             Behavior on opacity {
+                enabled: !crossGroupFadeAnim.running
                 NumberAnimation {
-                    duration: root.open ? 220 : 130
+                    duration: root.open ? 190 : 75
                     easing.type: Easing.OutCubic
                 }
             }
             Behavior on scale {
-                Anim {}
+                NumberAnimation {
+                    duration: root.open ? 240 : 120
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0.22, 1.0, 0.36, 1.0, 1, 1]
+                }
             }
 
             // Panel "shelf" (Independent DropShelf pill left of clock)
@@ -466,7 +651,7 @@ Item {
             Loader {
                 id: controlLoader
                 anchors.fill: parent
-                anchors.topMargin: 42
+                anchors.topMargin: 44
                 opacity: root.shownPanel === "control" ? 1 : 0
                 visible: opacity > 0.01
                 enabled: root.shownPanel === "control"
@@ -477,7 +662,7 @@ Item {
                 sourceComponent: SidebarRightContent {
                     embedded: true
                     sidebarWidth: root.controlWidth
-                    maxHeight: root.controlMaxHeight
+                    maxHeight: Math.max(240, root.controlMaxHeight - 44)
                     compositorEnabled: false
                     compositorMonitor: root.screenData?.name ?? ""
                 }
@@ -487,7 +672,7 @@ Item {
             IslandNotificationsSheet {
                 id: notifSheet
                 anchors.fill: parent
-                anchors.topMargin: 42
+                anchors.topMargin: 44
                 maxHeight: Math.min(root.controlMaxHeight, Math.round(root.screenH * 0.58))
                 opacity: root.shownPanel === "notifications" ? 1 : 0
                 visible: opacity > 0.01

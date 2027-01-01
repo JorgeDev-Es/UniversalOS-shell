@@ -63,6 +63,20 @@ Singleton {
         || IslandController.recordArming
         || WindowBand.dragAddress !== ""
 
+    // If suppression clears while the pointer is already resting on a bar trigger (e.g. moving
+    // from a hover-opened File menu back onto Workspaces), resume hover-open automatically.
+    onHoverSuppressedChanged: {
+        if (root.hoverSuppressed || root.hoveredTrigger.length === 0)
+            return;
+        if (root.activePanel === root.hoveredTrigger || !Config.options.island.hoverExpand)
+            return;
+        const paired = root.isPairedSwitch(root.activePanel, root.hoveredTrigger);
+        if (root.activePanel.length > 0 && root.pinned && !paired)
+            return;
+        hoverOpenTimer.interval = root.activePanel.length > 0 ? 110 : 300;
+        hoverOpenTimer.restart();
+    }
+
     function resolveScreen(screen) {
         if (screen)
             return screen;
@@ -80,14 +94,18 @@ Singleton {
             return;
         hoverOpenTimer.stop();
         hoverCloseTimer.stop();
-        GlobalMenu.close();
 
         const targetScreen = root.resolveScreen(screen);
         const switching = root.activePanel !== panelId;
         root.activeScreen = targetScreen;
         root.pinned = Boolean(pin);
         root.keyboard = Boolean(withKeyboard);
+        // Set activePanel BEFORE closing GlobalMenu so IslandHeader's onlyLeftPair is already true
+        // when GlobalMenu.barActive turns false (preventing a 1-frame hideLeftGroup flash).
         root.activePanel = panelId;
+        GlobalMenu.close();
+        if (switching)
+            root.hoveredPanel = root.morphContainerHovered ? panelId : "";
 
         if (GlobalStates.overviewOpen) {
             GlobalStates.workspacesHoverOpened = false;
@@ -143,6 +161,9 @@ Singleton {
         root.activePanel = "";
         root.pinned = false;
         root.keyboard = false;
+        root.hoveredPanel = "";
+        root.centerDraggingOut = false;
+        root.centerView = "home";
         IslandController.keyboard = false;
         if (GlobalStates.sidebarRightOpen)
             GlobalStates.sidebarRightOpen = false;
@@ -161,6 +182,22 @@ Singleton {
         if (root.hoveredTrigger.length > 0 && hoverOpenTimer.running)
             return;
         root.close();
+    }
+
+    function syncHoveredPanel(panelId, hovered) {
+        if (hovered && panelId.length > 0) {
+            root.hoveredPanel = panelId;
+            hoverCloseTimer.stop();
+        } else if (!hovered) {
+            root.hoveredPanel = "";
+        }
+    }
+
+    function clearTriggerIfHidden(panelIds) {
+        if (panelIds.includes(root.hoveredTrigger)) {
+            root.hoveredTrigger = "";
+            hoverOpenTimer.stop();
+        }
     }
 
     function isPairedSwitch(fromPanel, toPanel) {
@@ -183,7 +220,7 @@ Singleton {
             }
             if (!Config.options.island.hoverExpand)
                 return;
-            const allowOverMenu = (panelId === "workspaces") && GlobalMenu.barActive && !GlobalMenu.isOpen;
+            const allowOverMenu = (panelId === "workspaces") && GlobalMenu.barActive && (!GlobalMenu.isOpen || GlobalMenu.hoverOpened);
             if (root.hoverSuppressed && !allowOverMenu)
                 return;
             const paired = root.isPairedSwitch(root.activePanel, panelId);
@@ -226,7 +263,7 @@ Singleton {
         onTriggered: {
             if (root.hoveredTrigger.length === 0)
                 return;
-            const allowOverMenu = (root.hoveredTrigger === "workspaces") && GlobalMenu.barActive && !GlobalMenu.isOpen;
+            const allowOverMenu = (root.hoveredTrigger === "workspaces") && GlobalMenu.barActive && (!GlobalMenu.isOpen || GlobalMenu.hoverOpened);
             if (root.hoverSuppressed && !allowOverMenu)
                 return;
             const keepPinned = root.pinned && root.isPairedSwitch(root.activePanel, root.hoveredTrigger);

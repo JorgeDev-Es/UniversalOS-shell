@@ -24,6 +24,8 @@ Item {
     property string notchState: "idle"
     property string loadedState: "idle"
     property ShellScreen screenData: null
+    property real hostRestingWidth: 1904
+    property string hostClosingFrom: ""
     readonly property real wing: IslandController.wingFor(root.loadedState)
     readonly property string glyph: IslandController.ambientGlyph
     readonly property bool isDot: root.glyph === "circle"
@@ -43,14 +45,307 @@ Item {
     readonly property bool onlyLeftPair: TopPanelManager.isOpen && TopPanelManager.activePanel === "workspaces"
     readonly property bool onlyCenterPair: TopPanelManager.isOpen && (TopPanelManager.activePanel === "shelf" || TopPanelManager.activePanel === "center" || TopPanelManager.activePanel === "media")
     readonly property bool onlyRightPair: TopPanelManager.isOpen && (TopPanelManager.activePanel === "control" || TopPanelManager.activePanel === "notifications")
-    readonly property bool hideCentreGroup: !root.onlyCenterPair && (GlobalMenu.barActive || root.onlyLeftPair || root.onlyRightPair)
-    readonly property bool hideRightGroup: GlobalMenu.barActive || root.onlyLeftPair || root.onlyCenterPair
-    readonly property bool hideLeftGroup: root.onlyRightPair || root.onlyCenterPair
+    readonly property real fullRoomThreshold: Math.max(820, Math.min(root.hostRestingWidth - 80, 1280))
+    readonly property bool widthTightForExtraGroups: !TopPanelManager.isOpen && root.width < root.fullRoomThreshold
+    readonly property bool closingLeftOwner: !TopPanelManager.isOpen && (root.hostClosingFrom === "workspaces" || GlobalMenu.barActive)
+    readonly property bool closingCenterOwner: !TopPanelManager.isOpen && ["shelf", "center", "media"].includes(root.hostClosingFrom)
+    readonly property bool closingRightOwner: !TopPanelManager.isOpen && ["control", "notifications"].includes(root.hostClosingFrom)
+    readonly property bool hideCentreGroup: !root.onlyCenterPair && (GlobalMenu.barActive || root.onlyLeftPair || root.onlyRightPair || (root.widthTightForExtraGroups && !root.closingCenterOwner))
+    readonly property bool hideRightGroup: GlobalMenu.barActive || root.onlyLeftPair || root.onlyCenterPair || (root.widthTightForExtraGroups && !root.closingRightOwner)
+    readonly property bool hideLeftGroup: root.onlyRightPair || root.onlyCenterPair || (root.widthTightForExtraGroups && !root.closingLeftOwner)
 
-    // When volume/track/reload/greeting fires, keep the left action bar and right status cluster intact
-    // and swap only the relevant slot next to or in place of the clock.
-    readonly property bool volumeInMediaSlot: IslandController.transientShowing
-        && IslandController.transientState === "volume"
+    // Smooth per-group visibility alpha (fast hide when morphing smaller, gentle reveal once room exists).
+    // Separated from swapOpacity / wingSwapAlpha so animations never double-animate or break bindings.
+    property real wingSwapAlpha: 1
+    property real hideLeftAlpha: root.hideLeftGroup ? 0 : 1
+    property real hideRightAlpha: root.hideRightGroup ? 0 : 1
+    Behavior on hideLeftAlpha {
+        NumberAnimation { duration: root.hideLeftGroup ? 90 : 150; easing.type: Easing.OutCubic }
+    }
+    Behavior on hideRightAlpha {
+        NumberAnimation { duration: root.hideRightGroup ? 90 : 150; easing.type: Easing.OutCubic }
+    }
+
+    onHideLeftGroupChanged: {
+        if (root.hideLeftGroup) {
+            if (!GlobalMenu.isOpen)
+                GlobalMenu.barHovered = false;
+            if (root.hoveredTopKey === "workspaces" || root.hoveredTopKey.startsWith("menu:"))
+                root.clearBarHoverNow(root.hoveredTopKey);
+        }
+    }
+    onHideCentreGroupChanged: {
+        if (root.hideCentreGroup) {
+            IslandController.notchHovered = false;
+            TopPanelManager.clearTriggerIfHidden(["shelf", "center", "media"]);
+            if (["shelf", "center", "media"].includes(root.hoveredTopKey))
+                root.clearBarHoverNow(root.hoveredTopKey);
+        }
+    }
+    onHideRightGroupChanged: {
+        if (root.hideRightGroup) {
+            TopPanelManager.clearTriggerIfHidden(["control", "notifications"]);
+            if (["notifBanner", "control", "notifications"].includes(root.hoveredTopKey))
+                root.clearBarHoverNow(root.hoveredTopKey);
+        }
+    }
+    onLoadedStateChanged: {
+        if (root.loadedState !== "idle" && root.hoveredTopKey === "center")
+            root.clearBarHoverNow("center");
+    }
+
+    // ---------------------------------------------------------------- shared top-bar glass pill
+    // One GlassHoverPill glides horizontally across every interactive element on the top bar
+    // (Workspaces, App/File/Edit/View/..., Shelf, Clock, Media, Notification banner, Control, Bell).
+    property string hoveredTopKey: ""
+    property var menuItemGetter: null
+    property int menuItemCount: 0
+    readonly property int menuOpenTopIndex: GlobalMenu.isOpen ? GlobalMenu.indexForMenuId(GlobalMenu.openMenuId) : -1
+    readonly property int menuActiveTopIndex: root.menuOpenTopIndex >= 0
+        ? root.menuOpenTopIndex
+        : (GlobalMenu.barFocused ? GlobalMenu.highlightedTopIndex : -1)
+    readonly property string activeTopKey: {
+        if (GlobalStates.gridOver)
+            return "";
+        if (root.menuActiveTopIndex >= 0 && root.menuItemGetter && !root.hideLeftGroup)
+            return `menu:${root.menuActiveTopIndex}`;
+        if (TopPanelManager.isOpen)
+            return TopPanelManager.activePanel ?? "";
+        return "";
+    }
+    readonly property string targetTopKey: GlobalStates.gridOver
+        ? ""
+        : (root.hoveredTopKey.length > 0 ? root.hoveredTopKey : root.activeTopKey)
+
+    Timer {
+        id: topHoverLeaveTimer
+        interval: 65
+        onTriggered: root.hoveredTopKey = ""
+    }
+
+    function setBarHover(key, hovered) {
+        if (hovered) {
+            topHoverLeaveTimer.stop();
+            root.hoveredTopKey = key;
+        } else if (root.hoveredTopKey === key) {
+            topHoverLeaveTimer.restart();
+        }
+    }
+
+    function clearBarHoverNow(key) {
+        if (!key || root.hoveredTopKey === key) {
+            topHoverLeaveTimer.stop();
+            root.hoveredTopKey = "";
+        }
+    }
+
+    function clearMenuHover() {
+        if (root.hoveredTopKey.startsWith("menu:")) {
+            topHoverLeaveTimer.stop();
+            root.hoveredTopKey = "";
+        }
+    }
+
+    function resetTopPillIfMenu() {
+        if (topBarSlidingPill.lastKey.startsWith("menu:"))
+            topBarSlidingPill.resetPlacement();
+    }
+
+    function itemForTopKey(key) {
+        if (!key || GlobalStates.gridOver)
+            return null;
+        if (key === "workspaces")
+            return (!root.hideLeftGroup && workspacesButton.visible && workspacesButton.width > 0) ? workspacesButton : null;
+        if (key === "shelf")
+            return (!root.hideCentreGroup && shelfTrigger.visible && shelfTrigger.width > 0) ? shelfTrigger : null;
+        if (key === "center")
+            return (!root.hideCentreGroup && centerTrigger.visible && centerTrigger.width > 0) ? centerTrigger : null;
+        if (key === "media")
+            return (!root.hideCentreGroup && mediaTrigger.visible && mediaTrigger.width > 0) ? mediaTrigger : null;
+        if (key === "notifBanner")
+            return (!root.hideRightGroup && inlineNotifBanner.visible && inlineNotifBanner.width > 0) ? inlineNotifBanner : null;
+        if (key === "control")
+            return (!root.hideRightGroup && rightCluster.visible && rightCluster.width > 0) ? rightCluster : null;
+        if (key === "notifications")
+            return (!root.hideRightGroup && notifButton.visible && notifButton.width > 0) ? notifButton : null;
+        if (key.startsWith("menu:")) {
+            if (root.hideLeftGroup || !leftWing.visible || !root.menuItemGetter)
+                return null;
+            const idx = parseInt(key.slice(5), 10);
+            if (isNaN(idx) || idx < 0)
+                return null;
+            const item = root.menuItemGetter(idx);
+            return (item && item.visible && item.width > 0) ? item : null;
+        }
+        return null;
+    }
+
+    function rectForTopItem(key, item) {
+        if (!item)
+            return null;
+        const left = key.startsWith("menu:") ? item.mapToItem(root, 0, 0).x : item.x;
+        return { left: left, right: left + item.width };
+    }
+
+    GlassHoverPill {
+        id: topBarSlidingPill
+        z: -1
+        readonly property Item targetItem: {
+            const _mc = root.menuItemCount;
+            const _getter = root.menuItemGetter;
+            return root.itemForTopKey(root.targetTopKey);
+        }
+        readonly property var liveRect: {
+            const _rw = root.width;
+            const _lw = leftWing.x;
+            const item = topBarSlidingPill.targetItem;
+            if (!item)
+                return null;
+            const _ix = item.x;
+            const _iw = item.width;
+            return root.rectForTopItem(root.targetTopKey, item);
+        }
+        // Snapshot kept so the pill fades out cleanly in place when targetTopKey becomes "".
+        property real frozenLeft: 0
+        property real frozenRight: 0
+        // Relative offset from live target edges so morphing root.width (1904 <-> 410) mid-flight
+        // never sends the pill off-screen or causes it to teleport.
+        property real offsetLeft: 0
+        property real offsetRight: 0
+        property real tLeft: 1.0
+        property real tRight: 1.0
+        property bool placed: false
+        property string lastKey: ""
+
+        readonly property real baseLeft: topBarSlidingPill.liveRect ? topBarSlidingPill.liveRect.left : topBarSlidingPill.frozenLeft
+        readonly property real baseRight: topBarSlidingPill.liveRect ? topBarSlidingPill.liveRect.right : topBarSlidingPill.frozenRight
+        readonly property real curLeft: topBarSlidingPill.baseLeft + topBarSlidingPill.offsetLeft * (1.0 - topBarSlidingPill.tLeft)
+        readonly property real curRight: topBarSlidingPill.baseRight + topBarSlidingPill.offsetRight * (1.0 - topBarSlidingPill.tRight)
+
+        function resetPlacement() {
+            topPillMoveAnim.stop();
+            topBarSlidingPill.offsetLeft = 0;
+            topBarSlidingPill.offsetRight = 0;
+            topBarSlidingPill.tLeft = 1.0;
+            topBarSlidingPill.tRight = 1.0;
+            topBarSlidingPill.placed = false;
+            topBarSlidingPill.lastKey = "";
+        }
+
+        function moveToKey(key, forceSnap) {
+            const item = root.itemForTopKey(key);
+            if (!key || !item)
+                return;
+            const rect = root.rectForTopItem(key, item);
+            if (!rect)
+                return;
+            if (forceSnap || !topBarSlidingPill.placed) {
+                topPillMoveAnim.stop();
+                topBarSlidingPill.frozenLeft = rect.left;
+                topBarSlidingPill.frozenRight = rect.right;
+                topBarSlidingPill.offsetLeft = 0;
+                topBarSlidingPill.offsetRight = 0;
+                topBarSlidingPill.tLeft = 1.0;
+                topBarSlidingPill.tRight = 1.0;
+                topBarSlidingPill.placed = true;
+                topBarSlidingPill.lastKey = key;
+                return;
+            }
+            if (key === topBarSlidingPill.lastKey)
+                return;
+            const prevLeft = topBarSlidingPill.frozenLeft + topBarSlidingPill.offsetLeft * (1.0 - topBarSlidingPill.tLeft);
+            const prevRight = topBarSlidingPill.frozenRight + topBarSlidingPill.offsetRight * (1.0 - topBarSlidingPill.tRight);
+            const newOffsetLeft = prevLeft - rect.left;
+            const newOffsetRight = prevRight - rect.right;
+            const movingRight = rect.left > prevLeft + 0.5
+                || (Math.abs(rect.left - prevLeft) <= 0.5 && rect.right > prevRight);
+            topPillMoveAnim.stop();
+            topBarSlidingPill.frozenLeft = rect.left;
+            topBarSlidingPill.frozenRight = rect.right;
+            topBarSlidingPill.offsetLeft = newOffsetLeft;
+            topBarSlidingPill.offsetRight = newOffsetRight;
+            topBarSlidingPill.tLeft = 0.0;
+            topBarSlidingPill.tRight = 0.0;
+            topLeftEdgeAnim.duration = movingRight
+                ? Appearance.animationCurves.expressiveSlowEffectsDuration
+                : Appearance.animationCurves.expressiveDefaultEffectsDuration;
+            topRightEdgeAnim.duration = movingRight
+                ? Appearance.animationCurves.expressiveDefaultEffectsDuration
+                : Appearance.animationCurves.expressiveSlowEffectsDuration;
+            topBarSlidingPill.lastKey = key;
+            topPillMoveAnim.start();
+        }
+
+        ParallelAnimation {
+            id: topPillMoveAnim
+            NumberAnimation {
+                id: topLeftEdgeAnim
+                target: topBarSlidingPill
+                property: "tLeft"
+                from: 0.0
+                to: 1.0
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+            }
+            NumberAnimation {
+                id: topRightEdgeAnim
+                target: topBarSlidingPill
+                property: "tRight"
+                from: 0.0
+                to: 1.0
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+            }
+        }
+
+        Connections {
+            target: root
+            function onTargetTopKeyChanged() {
+                topBarSlidingPill.moveToKey(root.targetTopKey, false);
+            }
+        }
+
+        onLiveRectChanged: {
+            const r = topBarSlidingPill.liveRect;
+            if (!r)
+                return;
+            if (!topBarSlidingPill.placed && root.targetTopKey.length > 0) {
+                topBarSlidingPill.moveToKey(root.targetTopKey, true);
+                return;
+            }
+            if (root.targetTopKey === topBarSlidingPill.lastKey) {
+                topBarSlidingPill.frozenLeft = r.left;
+                topBarSlidingPill.frozenRight = r.right;
+            }
+        }
+
+        x: Math.min(topBarSlidingPill.curLeft, topBarSlidingPill.curRight)
+        y: (root.height - height) / 2
+        width: Math.max(0, Math.abs(topBarSlidingPill.curRight - topBarSlidingPill.curLeft))
+        height: 28
+        useExternalShown: true
+        externalShown: root.targetTopKey.length > 0 && topBarSlidingPill.targetItem !== null
+        active: root.activeTopKey.length > 0
+            && (root.hoveredTopKey.length === 0 || root.hoveredTopKey === root.activeTopKey)
+        hovered: root.hoveredTopKey.length > 0
+        scale: topBarSlidingPill.shown ? 1.0 : 0.94
+
+        Behavior on scale {
+            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+        }
+
+        onOpacityChanged: {
+            if (topBarSlidingPill.opacity <= 0.01 && !topBarSlidingPill.shown)
+                topBarSlidingPill.resetPlacement();
+        }
+        Component.onCompleted: topBarSlidingPill.moveToKey(root.targetTopKey, true)
+    }
+
+    // When volume/brightness/gamma/track/reload/greeting fires, keep the left action bar, media pill,
+    // and right status cluster intact and swap only the relevant slot.
+    readonly property bool meterInClockSlot: IslandController.transientShowing
+        && (IslandController.transientState === "volume" || IslandController.transientState === "brightness")
+        && root.loadedState === "idle"
         && !GlobalStates.gridOver
         && !GlobalMenu.barActive
     readonly property bool userInClockSlot: IslandController.transientShowing
@@ -83,9 +378,9 @@ Item {
     Component.onCompleted: root.syncNotifSnapshot()
 
     onNotchStateChanged: {
-        // Keep the wings stationary for volume/track/reload/greeting/notification because dedicated slots
-        // handle them inside the top bar without wiping the action bar.
-        if ((root.notchState === "volume"
+        // Keep the wings stationary for volume/brightness/track/reload/greeting/notification because dedicated slots
+        // handle them inside the top bar without wiping the action bar or media pill.
+        if ((["volume", "brightness"].includes(root.notchState)
                 || (GlobalMenu.enabled && ["track", "reload", "greeting", "notification"].includes(root.notchState)))
                 && root.loadedState === "idle")
             return;
@@ -150,7 +445,9 @@ Item {
             }
         }
     }
-    onIdleSubChanged: if (root.notchState === "idle") root.swapWings()
+    readonly property bool focusSub: IslandController.focusRunning
+    onFocusSubChanged: if (GlobalMenu.enabled && root.notchState === "idle" && root.loadedState === "idle") root.swapWings()
+    onIdleSubChanged: if (!GlobalMenu.enabled && root.notchState === "idle") root.swapWings()
 
     function swapWings() {
         if (wingSwap.running)
@@ -162,8 +459,8 @@ Item {
     SequentialAnimation {
         id: wingSwap
         NumberAnimation {
-            targets: [leftWing, rightWing]
-            property: "opacity"
+            target: root
+            property: "wingSwapAlpha"
             to: 0
             duration: 100
             easing.type: Easing.BezierSpline
@@ -179,8 +476,8 @@ Item {
             }
         }
         NumberAnimation {
-            targets: [leftWing, rightWing]
-            property: "opacity"
+            target: root
+            property: "wingSwapAlpha"
             to: 1
             duration: 140
             easing.type: Easing.BezierSpline
@@ -192,24 +489,41 @@ Item {
         id: gPill
         property bool active: false
         property bool hovered: false
-        readonly property bool shown: active || hovered
+        property bool externalShown: false
+        property bool useExternalShown: false
+        readonly property bool shown: gPill.useExternalShown ? gPill.externalShown : (gPill.active || gPill.hovered)
         readonly property real radius: height / 2
         opacity: shown ? 1 : 0
         visible: opacity > 0.01
 
         Behavior on opacity {
-            NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: gPill.shown ? 120 : 150; easing.type: Easing.OutCubic }
         }
 
         Rectangle {
             anchors.fill: parent
-            radius: gPill.radius
+            radius: Math.min(gPill.radius, width / 2)
             border.width: 1
             border.color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.55 : 0.72)
+            Behavior on border.color {
+                ColorAnimation { duration: 140; easing.type: Easing.OutCubic }
+            }
             gradient: Gradient {
-                GradientStop { position: 0.0; color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.80 : 0.88) }
-                GradientStop { position: 0.45; color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.94 : 0.97) }
-                GradientStop { position: 1.0; color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.88 : 0.94) }
+                GradientStop {
+                    position: 0.0
+                    color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.80 : 0.88)
+                    Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                }
+                GradientStop {
+                    position: 0.45
+                    color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.94 : 0.97)
+                    Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                }
+                GradientStop {
+                    position: 1.0
+                    color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.88 : 0.94)
+                    Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                }
             }
             // Curved top specular lens highlight
             Rectangle {
@@ -217,14 +531,18 @@ Item {
                 anchors.topMargin: 1
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.leftMargin: parent.radius * 0.5
-                anchors.rightMargin: parent.radius * 0.5
+                anchors.leftMargin: Math.min(parent.radius * 0.5, parent.width * 0.28)
+                anchors.rightMargin: Math.min(parent.radius * 0.5, parent.width * 0.28)
                 height: 1
                 radius: 0.5
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.35 : 0.55) }
+                    GradientStop {
+                        position: 0.5
+                        color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.35 : 0.55)
+                        Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    }
                     GradientStop { position: 1.0; color: "transparent" }
                 }
             }
@@ -234,14 +552,18 @@ Item {
                 anchors.bottomMargin: 1
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.leftMargin: parent.radius * 0.7
-                anchors.rightMargin: parent.radius * 0.7
+                anchors.leftMargin: Math.min(parent.radius * 0.7, parent.width * 0.32)
+                anchors.rightMargin: Math.min(parent.radius * 0.7, parent.width * 0.32)
                 height: 1
                 radius: 0.5
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.64 : 0.76) }
+                    GradientStop {
+                        position: 0.5
+                        color: ColorUtils.transparentize(Tacit.inkMain, gPill.active ? 0.64 : 0.76)
+                        Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    }
                     GradientStop { position: 1.0; color: "transparent" }
                 }
             }
@@ -255,7 +577,7 @@ Item {
         id: shelfTrigger
         clip: true
         readonly property bool isActive: TopPanelManager.activePanel === "shelf"
-        readonly property bool shown: !GlobalStates.gridOver && root.loadedState === "idle" && DropShelf.items.length > 0
+        readonly property bool shown: !GlobalStates.gridOver && ["idle", "workspace"].includes(root.loadedState) && DropShelf.items.length > 0
         readonly property string livePath: DropShelf.items.length > 0 ? String(DropShelf.items[DropShelf.items.length - 1] ?? "") : ""
         readonly property int liveCount: DropShelf.items.length
 
@@ -342,33 +664,36 @@ Item {
         visible: shelfTrigger.shown && shelfTrigger.maxAvailableW > 40
         opacity: root.hideCentreGroup ? 0 : 1
         enabled: !root.hideCentreGroup && shelfTrigger.shown
-        Behavior on opacity { NumberAnimation { duration: 140 } }
+        Behavior on opacity { NumberAnimation { duration: root.hideCentreGroup ? 90 : 150; easing.type: Easing.OutCubic } }
         anchors.right: centerTrigger.left
         anchors.rightMargin: 8
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: Math.min(shelfThumbBox.width + (shelfTrigger.nameW > 0 ? shelfTrigger.nameW + 7 : 0) + (shelfCountText.visible ? shelfCountText.implicitWidth + 6 : 0) + 18, shelfTrigger.maxPillW)
 
-        GlassHoverPill {
-            anchors.fill: parent
-            anchors.topMargin: 5
-            anchors.bottomMargin: 5
-            active: shelfTrigger.isActive
-            hovered: shelfTriggerHover.hovered
-        }
-
         HoverHandler {
             id: shelfTriggerHover
-            enabled: !root.hideCentreGroup && shelfTrigger.shown
-            onHoveredChanged: TopPanelManager.setTriggerHovered("shelf", hovered, root.screenData)
+            enabled: !root.hideCentreGroup && shelfTrigger.visible
+            onEnabledChanged: {
+                if (!enabled) {
+                    root.clearBarHoverNow("shelf");
+                    TopPanelManager.setTriggerHovered("shelf", false, root.screenData);
+                }
+            }
+            onHoveredChanged: {
+                root.setBarHover("shelf", hovered);
+                TopPanelManager.setTriggerHovered("shelf", hovered, root.screenData);
+            }
         }
         Component.onDestruction: {
+            root.clearBarHoverNow("shelf");
             if (shelfTriggerHover.hovered)
                 TopPanelManager.setTriggerHovered("shelf", false, root.screenData);
         }
 
         MouseArea {
             anchors.fill: parent
+            enabled: !root.hideCentreGroup && shelfTrigger.visible
             cursorShape: Qt.PointingHandCursor
             onClicked: TopPanelManager.toggle("shelf", root.screenData, false)
         }
@@ -466,33 +791,35 @@ Item {
         visible: !GlobalStates.gridOver
         opacity: root.hideCentreGroup ? 0 : 1
         enabled: !root.hideCentreGroup
-        Behavior on opacity { NumberAnimation { duration: 140 } }
-
-        GlassHoverPill {
-            anchors.fill: parent
-            anchors.topMargin: 5
-            anchors.bottomMargin: 5
-            active: centerTrigger.isActive
-            hovered: centerTriggerHover.hovered && root.loadedState === "idle"
-        }
+        Behavior on opacity { NumberAnimation { duration: root.hideCentreGroup ? 90 : 150; easing.type: Easing.OutCubic } }
 
         HoverHandler {
             id: centerTriggerHover
-            enabled: !root.hideCentreGroup
+            enabled: !root.hideCentreGroup && centre.shownMode === "clock"
+            onEnabledChanged: {
+                if (!enabled) {
+                    IslandController.notchHovered = false;
+                    root.clearBarHoverNow("center");
+                    TopPanelManager.setTriggerHovered("center", false, root.screenData);
+                }
+            }
             onHoveredChanged: {
-                IslandController.notchHovered = hovered;
-                if (root.loadedState === "idle" && !centre.live)
+                const active = hovered && !root.hideCentreGroup && centre.shownMode === "clock";
+                IslandController.notchHovered = active;
+                root.setBarHover("center", active && root.loadedState === "idle");
+                if (root.loadedState === "idle" && !centre.live && centre.shownMode === "clock")
                     TopPanelManager.setTriggerHovered("center", hovered, root.screenData);
             }
         }
         Component.onDestruction: {
+            root.clearBarHoverNow("center");
             if (centerTriggerHover.hovered)
                 TopPanelManager.setTriggerHovered("center", false, root.screenData);
         }
 
         MouseArea {
             anchors.fill: parent
-            enabled: !centre.live && root.loadedState === "idle"
+            enabled: !root.hideCentreGroup && !centre.live && root.loadedState === "idle" && centre.shownMode === "clock"
             cursorShape: Qt.PointingHandCursor
             onClicked: TopPanelManager.toggle("center", root.screenData, false)
         }
@@ -505,7 +832,7 @@ Item {
         id: mediaTrigger
         clip: true
         readonly property bool isActive: TopPanelManager.activePanel === "media"
-        readonly property bool shown: !GlobalStates.gridOver && root.loadedState === "idle" && IslandController.mediaPresent
+        readonly property bool shown: !GlobalStates.gridOver && ["idle", "workspace"].includes(root.loadedState) && IslandController.mediaPresent
         readonly property string livePlayerId: MprisController.activePlayer?.dbusName ?? ""
         readonly property string liveTitle: MprisController.activePlayer?.trackTitle || ""
         readonly property string liveArtUrl: MprisController.activePlayer?.trackArtUrl ?? ""
@@ -523,14 +850,17 @@ Item {
         }
 
         onLiveMediaKeyChanged: {
-            if (mediaTrigger.shownMediaKey.length === 0) {
+            if (mediaTrigger.shownMediaKey.length === 0
+                    || mediaTrigger.shownTitle.length === 0
+                    || mediaTrigger.liveTitle.length === 0) {
+                mediaSwapAnim.stop();
+                mediaTrigger.swapOpacity = 1;
+                mediaTrigger.swapOffsetY = 0;
                 mediaTrigger.syncShownMedia();
                 return;
             }
-            if (mediaTrigger.liveMediaKey !== mediaTrigger.shownMediaKey && mediaTrigger.liveTitle.length > 0)
+            if (mediaTrigger.liveMediaKey !== mediaTrigger.shownMediaKey)
                 mediaSwapAnim.restart();
-            else if (mediaTrigger.liveTitle.length === 0)
-                mediaTrigger.syncShownMedia();
         }
 
         onLiveArtUrlChanged: {
@@ -582,17 +912,27 @@ Item {
             }
         }
 
+        TextMetrics {
+            id: mediaTitleMetrics
+            font.family: Appearance.font.family.main
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+            font.hintingPreference: Font.PreferNoHinting
+            font.variableAxes: Appearance.font.variableAxes.main
+            text: mediaTrigger.shownTitle
+        }
+
         readonly property real maxAvailableW: root.onlyCenterPair
             ? Math.max(0, root.width - (centerTrigger.x + centerTrigger.width + 32))
             : Math.max(0, rightCluster.x - (centerTrigger.x + centerTrigger.width + 16) - (root.loadedIdleSub.includes("t") ? 72 : 8))
         readonly property real maxPillW: Math.min(250, mediaTrigger.maxAvailableW)
         readonly property real titleMaxW: Math.max(40, mediaTrigger.maxPillW - mediaPillArt.width - (mediaPillSpec.visible ? mediaPillSpec.width + 7 : 0) - 25)
-        readonly property real titleW: mediaTrigger.shownTitle.length > 0 ? Math.min(mediaPillTitle.implicitWidth, mediaTrigger.titleMaxW) : 0
+        readonly property real titleW: mediaTrigger.shownTitle.length > 0 ? Math.min(Math.ceil(mediaTitleMetrics.width), mediaTrigger.titleMaxW) : 0
 
         visible: mediaTrigger.shown && mediaTrigger.maxAvailableW > 40
-        opacity: (root.hideCentreGroup || root.volumeInMediaSlot) ? 0 : 1
-        enabled: !root.hideCentreGroup && !root.volumeInMediaSlot
-        Behavior on opacity { NumberAnimation { duration: 140 } }
+        opacity: root.hideCentreGroup ? 0 : 1
+        enabled: !root.hideCentreGroup
+        Behavior on opacity { NumberAnimation { duration: root.hideCentreGroup ? 90 : 150; easing.type: Easing.OutCubic } }
         anchors.left: centerTrigger.right
         anchors.leftMargin: 8
         anchors.top: parent.top
@@ -612,30 +952,31 @@ Item {
             Qt.callLater(syncAnchor);
         }
 
-        GlassHoverPill {
-            anchors.fill: parent
-            anchors.topMargin: 5
-            anchors.bottomMargin: 5
-            active: mediaTrigger.isActive
-            hovered: mediaTriggerHover.hovered
-        }
-
         HoverHandler {
             id: mediaTriggerHover
-            enabled: !root.hideCentreGroup && !root.volumeInMediaSlot
+            enabled: !root.hideCentreGroup && mediaTrigger.visible
+            onEnabledChanged: {
+                if (!enabled) {
+                    root.clearBarHoverNow("media");
+                    TopPanelManager.setTriggerHovered("media", false, root.screenData);
+                }
+            }
             onHoveredChanged: {
+                root.setBarHover("media", hovered);
                 if (hovered && !TopPanelManager.isOpen)
                     mediaTrigger.syncAnchor();
                 TopPanelManager.setTriggerHovered("media", hovered, root.screenData);
             }
         }
         Component.onDestruction: {
+            root.clearBarHoverNow("media");
             if (mediaTriggerHover.hovered)
                 TopPanelManager.setTriggerHovered("media", false, root.screenData);
         }
 
         MouseArea {
             anchors.fill: parent
+            enabled: !root.hideCentreGroup && mediaTrigger.visible
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
             cursorShape: Qt.PointingHandCursor
             onClicked: event => {
@@ -708,77 +1049,41 @@ Item {
     }
 
     // ---------------------------------------------------------------- centre
-    // Transient volume HUD occupying the exact music pill slot beside the clock.
-    Item {
-        id: volumeHudPill
-        readonly property real maxAvailableW: root.onlyCenterPair
-            ? Math.max(0, root.width - (centerTrigger.x + centerTrigger.width + 32))
-            : Math.max(0, rightCluster.x - (centerTrigger.x + centerTrigger.width + 16) - (root.loadedIdleSub.includes("t") ? 72 : 8))
-        readonly property bool muted: Audio.sink?.audio.muted ?? false
-        readonly property real value: Audio.sink?.audio.volume ?? 0
-        readonly property string glyph: muted ? "volume_off" : (value < 0.01 ? "volume_mute" : (value < 0.5 ? "volume_down" : "volume_up"))
-
-        anchors.left: centerTrigger.right
-        anchors.leftMargin: 8
-        anchors.verticalCenter: parent.verticalCenter
-        height: 26
-        width: Math.min(200, Math.max(0, volumeHudPill.maxAvailableW))
-        visible: opacity > 0.01 && volumeHudPill.maxAvailableW > 80
-        opacity: root.volumeInMediaSlot ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation { duration: 150; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveEffects }
-        }
-
-        Item {
-            anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-
-            MaterialSymbol {
-                id: volIcon
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                text: volumeHudPill.glyph
-                iconSize: 16
-                color: volumeHudPill.muted ? Tacit.inkMeta : Tacit.inkMain
-            }
-
-            StripBar {
-                anchors.left: volIcon.right
-                anchors.leftMargin: 8
-                anchors.right: volPct.left
-                anchors.rightMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
-                value: volumeHudPill.muted ? 0 : Math.min(1, volumeHudPill.value)
-            }
-
-            StripNum {
-                id: volPct
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                width: 44
-                horizontalAlignment: Text.AlignRight
-                point: true
-                text: `${Math.round(volumeHudPill.value * 100)}%`
-            }
-        }
-    }
-
-    // The clock stays in the exact centre; screen recording's timer takes its place while recording.
+    // The clock stays in the exact centre; screen recording's timer, user banner, or the
+    // transient volume/brightness/gamma HUD replaces it while leaving the media pill intact.
     Item {
         id: centre
         readonly property bool live: IslandController.recording
-        property bool shownUserBanner: false
+        readonly property string wantedMode: root.meterInClockSlot
+            ? "meter"
+            : (root.userInClockSlot ? "user" : "clock")
+        property string shownMode: "clock"
+        property string shownMeterKind: "volume"
+        property bool ready: false
         property real swapOpacity: 1
         property real swapOffsetY: 0
-        Component.onCompleted: centre.shownUserBanner = root.userInClockSlot
+        readonly property real meterWidth: Math.min(200, Math.max(80, root.width - 64))
 
+        function syncMeterKind() {
+            if (root.meterInClockSlot)
+                centre.shownMeterKind = IslandController.payload?.kind
+                    ?? (IslandController.transientState === "brightness" ? "brightness" : "volume");
+        }
+
+        Component.onCompleted: {
+            centre.syncMeterKind();
+            centre.shownMode = centre.wantedMode;
+            centre.ready = true;
+        }
+
+        onWantedModeChanged: {
+            if (centre.wantedMode !== centre.shownMode)
+                centreSwapAnim.restart();
+        }
         Connections {
-            target: root
-            function onUserInClockSlotChanged() {
-                if (root.userInClockSlot !== centre.shownUserBanner)
-                    centreSwapAnim.restart();
-            }
+            target: IslandController
+            function onPayloadChanged() { centre.syncMeterKind(); }
+            function onTransientStateChanged() { centre.syncMeterKind(); }
         }
 
         SequentialAnimation {
@@ -801,7 +1106,8 @@ Item {
             }
             ScriptAction {
                 script: {
-                    centre.shownUserBanner = root.userInClockSlot;
+                    centre.syncMeterKind();
+                    centre.shownMode = centre.wantedMode;
                     centre.swapOffsetY = 5;
                 }
             }
@@ -826,21 +1132,102 @@ Item {
         }
 
         x: Math.round((root.width - width) / 2)
-        width: centre.live ? liveRow.width : (centre.shownUserBanner ? userClockBanner.implicitWidth : clockFace.width)
+        width: centre.live ? liveRow.width : (centre.shownMode === "meter" ? centre.meterWidth : (centre.shownMode === "user" ? userClockBanner.implicitWidth : clockFace.width))
+        Behavior on width {
+            enabled: centre.ready && !centre.live
+            NumberAnimation {
+                duration: 185
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+            }
+        }
         height: parent.height
         visible: !GlobalStates.gridOver
         opacity: root.hideCentreGroup ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 140 } }
+        Behavior on opacity { NumberAnimation { duration: root.hideCentreGroup ? 90 : 150; easing.type: Easing.OutCubic } }
 
         StripClock {
             id: clockFace
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
             back: root.pointShown
-            visible: !centre.live && !centre.shownUserBanner
+            visible: !centre.live && centre.shownMode === "clock"
             opacity: centre.swapOpacity
             transform: Translate {
                 y: centre.swapOffsetY
+            }
+        }
+
+        // Transient volume / brightness / gamma HUD occupying the exact clock slot (same 200px width for all)
+        Item {
+            id: meterHudClip
+            anchors.fill: parent
+            clip: true
+            visible: !centre.live && centre.shownMode === "meter"
+            opacity: centre.swapOpacity
+            transform: Translate {
+                y: centre.swapOffsetY
+            }
+
+            Item {
+                id: meterHudPill
+                readonly property bool isGamma: centre.shownMeterKind === "gamma"
+                readonly property bool isBrightness: centre.shownMeterKind === "brightness" || isGamma
+                readonly property bool muted: !isBrightness && (Audio.sink?.audio.muted ?? false)
+                readonly property real value: isGamma
+                    ? Hyprsunset.gamma / 100
+                    : (isBrightness ? IslandController.focusedBrightness : (Audio.sink?.audio.volume ?? 0))
+                readonly property string glyph: {
+                    if (isGamma)
+                        return "contrast";
+                    if (isBrightness)
+                        return "brightness_6";
+                    if (muted)
+                        return "volume_off";
+                    if (value < 0.01)
+                        return "volume_mute";
+                    if (value < 0.5)
+                        return "volume_down";
+                    return "volume_up";
+                }
+
+                anchors.centerIn: parent
+                width: centre.meterWidth
+                height: 26
+
+                Item {
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+
+                    MaterialSymbol {
+                        id: meterIcon
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: meterHudPill.glyph
+                        iconSize: 16
+                        color: meterHudPill.muted ? Tacit.inkMeta : Tacit.inkMain
+                    }
+
+                    StripBar {
+                        anchors.left: meterIcon.right
+                        anchors.leftMargin: 8
+                        anchors.right: meterPct.left
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        value: meterHudPill.muted ? 0 : Math.max(0, Math.min(1, meterHudPill.value))
+                    }
+
+                    StripNum {
+                        id: meterPct
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 44
+                        horizontalAlignment: Text.AlignRight
+                        point: true
+                        text: `${Math.round(meterHudPill.value * 100)}%`
+                    }
+                }
             }
         }
 
@@ -850,7 +1237,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
             spacing: 5
-            visible: !centre.live && centre.shownUserBanner
+            visible: !centre.live && centre.shownMode === "user"
             opacity: centre.swapOpacity
             transform: Translate {
                 y: centre.swapOffsetY
@@ -872,8 +1259,8 @@ Item {
                     transform: Translate { id: uRise; y: 0 }
                     Connections {
                         target: centre
-                        function onShownUserBannerChanged() {
-                            if (centre.shownUserBanner)
+                        function onShownModeChanged() {
+                            if (centre.shownMode === "user")
                                 letterInAnim.restart();
                         }
                     }
@@ -1016,24 +1403,25 @@ Item {
         anchors.bottom: parent.bottom
         width: Math.min(inlineNotifBanner.maxW, notifBannerRow.implicitWidth + 20)
         visible: !GlobalStates.gridOver && root.shownNotifBanner
-        opacity: GlobalMenu.barActive ? 0 : root.rightSwapOpacity
-        enabled: visible && !GlobalMenu.barActive
+        opacity: root.hideRightAlpha * root.rightSwapOpacity
+        enabled: visible && !root.hideRightGroup
         transform: Translate {
             y: root.rightSwapOffsetY
         }
 
-        GlassHoverPill {
-            anchors.fill: parent
-            anchors.topMargin: 5
-            anchors.bottomMargin: 5
-            active: false
-            hovered: notifBannerMouse.containsMouse
+        HoverHandler {
+            id: notifBannerHover
+            enabled: inlineNotifBanner.visible && !root.hideRightGroup
+            onEnabledChanged: {
+                if (!enabled)
+                    root.clearBarHoverNow("notifBanner");
+            }
+            onHoveredChanged: root.setBarHover("notifBanner", hovered)
         }
 
         MouseArea {
             id: notifBannerMouse
             anchors.fill: parent
-            hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: Qt.PointingHandCursor
             onClicked: event => {
@@ -1042,6 +1430,7 @@ Item {
                     TopPanelManager.open("notifications", root.screenData, true, false);
             }
         }
+        Component.onDestruction: root.clearBarHoverNow("notifBanner")
 
         Row {
             id: notifBannerRow
@@ -1106,34 +1495,36 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 30
-        visible: !GlobalStates.gridOver && !root.shownNotifBanner
-        opacity: root.hideRightGroup ? 0 : root.rightSwapOpacity
+        visible: !GlobalStates.gridOver && !root.shownNotifBanner && root.hideRightAlpha > 0.01
+        opacity: root.hideRightAlpha * root.rightSwapOpacity
         enabled: !root.hideRightGroup && !root.shownNotifBanner
         transform: Translate {
             y: root.rightSwapOffsetY
-        }
-        Behavior on opacity { NumberAnimation { duration: 140 } }
-
-        GlassHoverPill {
-            anchors.fill: parent
-            anchors.topMargin: 5
-            anchors.bottomMargin: 5
-            active: notifButton.isActive
-            hovered: notifBtnHover.hovered
         }
 
         HoverHandler {
             id: notifBtnHover
             enabled: !root.hideRightGroup && !root.shownNotifBanner
-            onHoveredChanged: TopPanelManager.setTriggerHovered("notifications", hovered, root.screenData)
+            onEnabledChanged: {
+                if (!enabled) {
+                    root.clearBarHoverNow("notifications");
+                    TopPanelManager.setTriggerHovered("notifications", false, root.screenData);
+                }
+            }
+            onHoveredChanged: {
+                root.setBarHover("notifications", hovered);
+                TopPanelManager.setTriggerHovered("notifications", hovered, root.screenData);
+            }
         }
         Component.onDestruction: {
+            root.clearBarHoverNow("notifications");
             if (notifBtnHover.hovered)
                 TopPanelManager.setTriggerHovered("notifications", false, root.screenData);
         }
 
         MouseArea {
             anchors.fill: parent
+            enabled: !root.hideRightGroup && !root.shownNotifBanner
             cursorShape: Qt.PointingHandCursor
             onClicked: TopPanelManager.toggle("notifications", root.screenData, false)
         }
@@ -1145,6 +1536,9 @@ Item {
             color: (notifButton.isActive || notifBtnHover.hovered || notifButton.hasUnread)
                 ? Tacit.inkMain
                 : Tacit.inkMeta
+            Behavior on color {
+                ColorAnimation { duration: 150; easing.type: Easing.OutCubic }
+            }
         }
 
         Rectangle {
@@ -1170,34 +1564,36 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: rightClusterRow.implicitWidth + 20
-        visible: !GlobalStates.gridOver && !root.shownNotifBanner
-        opacity: root.hideRightGroup ? 0 : root.rightSwapOpacity
+        visible: !GlobalStates.gridOver && !root.shownNotifBanner && root.hideRightAlpha > 0.01
+        opacity: root.hideRightAlpha * root.rightSwapOpacity
         enabled: !root.hideRightGroup && !root.shownNotifBanner
         transform: Translate {
             y: root.rightSwapOffsetY
-        }
-        Behavior on opacity { NumberAnimation { duration: 140 } }
-
-        GlassHoverPill {
-            anchors.fill: parent
-            anchors.topMargin: 5
-            anchors.bottomMargin: 5
-            active: rightCluster.isActive
-            hovered: rightClusterHover.hovered
         }
 
         HoverHandler {
             id: rightClusterHover
             enabled: !root.hideRightGroup && !root.shownNotifBanner
-            onHoveredChanged: TopPanelManager.setTriggerHovered("control", hovered, root.screenData)
+            onEnabledChanged: {
+                if (!enabled) {
+                    root.clearBarHoverNow("control");
+                    TopPanelManager.setTriggerHovered("control", false, root.screenData);
+                }
+            }
+            onHoveredChanged: {
+                root.setBarHover("control", hovered);
+                TopPanelManager.setTriggerHovered("control", hovered, root.screenData);
+            }
         }
         Component.onDestruction: {
+            root.clearBarHoverNow("control");
             if (rightClusterHover.hovered)
                 TopPanelManager.setTriggerHovered("control", false, root.screenData);
         }
 
         MouseArea {
             anchors.fill: parent
+            enabled: !root.hideRightGroup && !root.shownNotifBanner
             cursorShape: Qt.PointingHandCursor
             onClicked: TopPanelManager.toggle("control", root.screenData, false)
         }
@@ -1334,31 +1730,35 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: 34
-        visible: !GlobalStates.gridOver
-        opacity: root.hideLeftGroup ? 0 : 1
+        visible: !GlobalStates.gridOver && root.hideLeftAlpha > 0.01
+        opacity: root.hideLeftAlpha
         enabled: !root.hideLeftGroup
-        Behavior on opacity { NumberAnimation { duration: 140 } }
-
-        GlassHoverPill {
-            anchors.fill: parent
-            anchors.topMargin: 5
-            anchors.bottomMargin: 5
-            active: workspacesButton.isActive
-            hovered: workspacesBtnHover.hovered
-        }
 
         HoverHandler {
             id: workspacesBtnHover
             enabled: !root.hideLeftGroup
-            onHoveredChanged: TopPanelManager.setTriggerHovered("workspaces", hovered, root.screenData)
+            onEnabledChanged: {
+                if (!enabled) {
+                    root.clearBarHoverNow("workspaces");
+                    TopPanelManager.setTriggerHovered("workspaces", false, root.screenData);
+                }
+            }
+            onHoveredChanged: {
+                if (hovered && !GlobalMenu.isOpen)
+                    GlobalMenu.barHovered = false;
+                root.setBarHover("workspaces", hovered);
+                TopPanelManager.setTriggerHovered("workspaces", hovered, root.screenData);
+            }
         }
         Component.onDestruction: {
+            root.clearBarHoverNow("workspaces");
             if (workspacesBtnHover.hovered)
                 TopPanelManager.setTriggerHovered("workspaces", false, root.screenData);
         }
 
         MouseArea {
             anchors.fill: parent
+            enabled: !root.hideLeftGroup
             cursorShape: Qt.PointingHandCursor
             onClicked: TopPanelManager.toggle("workspaces", root.screenData, false)
         }
@@ -1368,6 +1768,9 @@ Item {
             text: "grid_view"
             iconSize: 18
             color: (workspacesButton.isActive || workspacesBtnHover.hovered) ? Tacit.inkMain : Tacit.inkSec
+            Behavior on color {
+                ColorAnimation { duration: 150; easing.type: Easing.OutCubic }
+            }
         }
     }
 
@@ -1375,14 +1778,12 @@ Item {
     Loader {
         id: leftWing
         // fades under the workspace sheet and back in once the sheet is gone into the notch
-        opacity: (GlobalStates.gridOver || root.hideLeftGroup) ? 0 : 1
+        opacity: GlobalStates.gridOver ? 0 : root.hideLeftAlpha * root.wingSwapAlpha
+        visible: opacity > 0.01
         enabled: !root.hideLeftGroup
-        Behavior on opacity {
-            NumberAnimation { duration: Appearance.animationCurves.expressiveFastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveFastEffects }
-        }
         anchors.left: workspacesButton.right
         anchors.leftMargin: 4
-        width: (GlobalMenu.barActive || root.onlyLeftPair)
+        width: (GlobalMenu.barActive || root.onlyLeftPair || root.hideCentreGroup)
             ? Math.max(0, root.width - (workspacesButton.x + workspacesButton.width + 10))
             : Math.max(0, (shelfTrigger.visible ? shelfTrigger.x : centerTrigger.x) - (workspacesButton.x + workspacesButton.width + 12))
         anchors.verticalCenter: parent.verticalCenter
@@ -1393,10 +1794,9 @@ Item {
     Loader {
         id: rightWing
         // fades under the workspace sheet and back in once the sheet is gone into the notch
-        opacity: GlobalStates.gridOver ? 0 : 1
-        Behavior on opacity {
-            NumberAnimation { duration: Appearance.animationCurves.expressiveFastEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveFastEffects }
-        }
+        opacity: GlobalStates.gridOver ? 0 : root.hideRightAlpha * root.wingSwapAlpha
+        visible: opacity > 0.01
+        enabled: !root.hideRightGroup
         anchors.left: mediaTrigger.visible ? mediaTrigger.right : centre.right
         anchors.leftMargin: 8
         anchors.right: rightCluster.left
@@ -1423,6 +1823,8 @@ Item {
                 return globalMenuWing;
             return meterLabelWing;
         case "brightness":
+            if (GlobalMenu.enabled)
+                return globalMenuWing;
             return meterLabelWing;
         case "track":
             if (GlobalMenu.enabled)
@@ -1467,7 +1869,7 @@ Item {
         case "volume":
             return null;
         case "brightness":
-            return meterBarWing;
+            return GlobalMenu.enabled ? null : meterBarWing;
         case "track":
             return GlobalMenu.enabled ? null : trackArtistWing;
         case "activity":
@@ -1570,6 +1972,14 @@ Item {
             property real swapOpacity: 1
             property real swapOffsetY: 0
 
+            function getMenuItem(idx) {
+                if (idx === 0)
+                    return appMenuBtn;
+                if (idx >= 1 && idx - 1 < menuRepeater.count)
+                    return menuRepeater.itemAt(idx - 1);
+                return null;
+            }
+
             function syncShownApp() {
                 menuStripWrap.shownAppKey = menuStripWrap.liveAppKey;
                 menuStripWrap.shownAppName = GlobalMenu.appName;
@@ -1578,7 +1988,11 @@ Item {
                 menuStripWrap.shownTopItems = GlobalMenu.topItems;
             }
 
-            Component.onCompleted: menuStripWrap.syncShownApp()
+            Component.onCompleted: {
+                menuStripWrap.syncShownApp();
+                root.menuItemGetter = menuStripWrap.getMenuItem;
+                root.menuItemCount = menuRepeater.count;
+            }
 
             onLiveAppKeyChanged: {
                 if (menuStripWrap.shownAppKey.length === 0) {
@@ -1625,6 +2039,8 @@ Item {
                 }
                 ScriptAction {
                     script: {
+                        root.clearMenuHover();
+                        root.resetTopPillIfMenu();
                         menuStripWrap.syncShownApp();
                         menuStripWrap.swapOffsetY = 5;
                     }
@@ -1684,16 +2100,11 @@ Item {
 
                     function syncX() {
                         const pt = appMenuBtn.mapToItem(null, 0, 0);
-                        GlobalMenu.registerTopButtonX(0, pt.x, root.screenData);
+                        GlobalMenu.registerTopButtonX(0, pt.x, root.screenData, appMenuBtn.width);
                     }
                     Component.onCompleted: Qt.callLater(syncX)
                     onXChanged: Qt.callLater(syncX)
-
-                    GlassHoverPill {
-                        anchors.fill: parent
-                        active: appMenuBtn.isOpen || appMenuBtn.isHighlighted
-                        hovered: appBtnMouse.containsMouse
-                    }
+                    onWidthChanged: Qt.callLater(syncX)
 
                     Row {
                         id: appContentRow
@@ -1733,26 +2144,33 @@ Item {
                     MouseArea {
                         id: appBtnMouse
                         anchors.fill: parent
-                        hoverEnabled: true
+                        enabled: !root.hideLeftGroup
+                        hoverEnabled: !root.hideLeftGroup
                         cursorShape: Qt.PointingHandCursor
                         onEntered: {
+                            if (root.hideLeftGroup)
+                                return;
+                            root.setBarHover("menu:0", true);
                             const pt = appMenuBtn.mapToItem(null, 0, 0);
-                            GlobalMenu.hoverTopMenu(GlobalMenu.appMenuItem, pt.x, root.screenData);
+                            GlobalMenu.hoverTopMenu(GlobalMenu.appMenuItem, pt.x, root.screenData, appMenuBtn.width);
                         }
                         onExited: {
+                            root.setBarHover("menu:0", false);
                             if (!GlobalMenu.isOpen)
                                 GlobalMenu.cancelHoverOpen();
                         }
                         onClicked: {
                             const pt = appMenuBtn.mapToItem(null, 0, 0);
-                            GlobalMenu.openTopMenu(GlobalMenu.appMenuItem, pt.x, root.screenData);
+                            GlobalMenu.openTopMenu(GlobalMenu.appMenuItem, pt.x, root.screenData, appMenuBtn.width);
                         }
                     }
                 }
 
                 // Top-level application menus (File, Edit, View, ...)
                 Repeater {
+                    id: menuRepeater
                     model: menuStripWrap.shownTopItems
+                    onCountChanged: root.menuItemCount = menuRepeater.count
                     delegate: Item {
                         id: menuBtn
                         required property var modelData
@@ -1767,16 +2185,11 @@ Item {
 
                         function syncX() {
                             const pt = menuBtn.mapToItem(null, 0, 0);
-                            GlobalMenu.registerTopButtonX(menuBtn.topIndex, pt.x, root.screenData);
+                            GlobalMenu.registerTopButtonX(menuBtn.topIndex, pt.x, root.screenData, menuBtn.width);
                         }
                         Component.onCompleted: Qt.callLater(syncX)
                         onXChanged: Qt.callLater(syncX)
-
-                        GlassHoverPill {
-                            anchors.fill: parent
-                            active: menuBtn.isOpen || menuBtn.isHighlighted
-                            hovered: btnMouse.containsMouse
-                        }
+                        onWidthChanged: Qt.callLater(syncX)
 
                         StyledText {
                             id: btnText
@@ -1786,36 +2199,52 @@ Item {
                             font.pixelSize: 13
                             font.weight: Font.DemiBold
                             color: (menuBtn.isOpen || menuBtn.isHighlighted || btnMouse.containsMouse) ? Tacit.inkMain : Tacit.inkSec
+                            Behavior on color {
+                                ColorAnimation { duration: 150; easing.type: Easing.OutCubic }
+                            }
                             maximumLineCount: 1
                         }
 
                         MouseArea {
                             id: btnMouse
                             anchors.fill: parent
-                            hoverEnabled: true
+                            enabled: !root.hideLeftGroup
+                            hoverEnabled: !root.hideLeftGroup
                             cursorShape: Qt.PointingHandCursor
                             onEntered: {
+                                if (root.hideLeftGroup)
+                                    return;
+                                root.setBarHover(`menu:${menuBtn.topIndex}`, true);
                                 const pt = menuBtn.mapToItem(null, 0, 0);
-                                GlobalMenu.hoverTopMenu(menuBtn.modelData, pt.x, root.screenData);
+                                GlobalMenu.hoverTopMenu(menuBtn.modelData, pt.x, root.screenData, menuBtn.width);
                             }
                             onExited: {
+                                root.setBarHover(`menu:${menuBtn.topIndex}`, false);
                                 if (!GlobalMenu.isOpen)
                                     GlobalMenu.cancelHoverOpen();
                             }
                             onClicked: {
                                 const pt = menuBtn.mapToItem(null, 0, 0);
-                                GlobalMenu.openTopMenu(menuBtn.modelData, pt.x, root.screenData);
+                                GlobalMenu.openTopMenu(menuBtn.modelData, pt.x, root.screenData, menuBtn.width);
                             }
                         }
                     }
                 }
 
                 HoverHandler {
-                    onHoveredChanged: GlobalMenu.barHovered = hovered
+                    enabled: !root.hideLeftGroup
+                    onHoveredChanged: GlobalMenu.barHovered = hovered && !root.hideLeftGroup
                 }
             }
 
-            Component.onDestruction: GlobalMenu.barHovered = false
+            Component.onDestruction: {
+                GlobalMenu.barHovered = false;
+                root.clearMenuHover();
+                if (root.menuItemGetter === menuStripWrap.getMenuItem) {
+                    root.menuItemGetter = null;
+                    root.menuItemCount = 0;
+                }
+            }
         }
     }
 

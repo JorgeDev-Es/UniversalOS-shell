@@ -27,6 +27,7 @@ MouseArea {
     readonly property bool hasMedia: root.player !== null && IslandController.mediaPresent
     readonly property string wallpaper: Config.options.background.lockWall !== ""
         ? Config.options.background.lockWall : Config.options.background.wallpaperPath
+    onWallpaperChanged: lockBackdropSource.scheduleUpdate()
     // What the notch may say while the screen is locked. IslandController.ambientGlyph also
     // reports the mic, a recording, an agent waiting on a question and a review request --
     // none of it a passer-by's business. Only faults that cost something get through, which
@@ -172,6 +173,8 @@ MouseArea {
             floating: Appearance.liquidGlass.enabled
             optics: Appearance.liquidGlass.rodOptics
             backdropEffect: lockBackdropSource
+            backdropItem: lockBackdrop
+            backdropSync: lockBackdrop.width + lockBackdrop.height + root.entrance
             cornerRadius: Appearance.liquidGlass.enabled ? 17 : 14
             fillet: Appearance.liquidGlass.enabled ? 0 : 6
             color: Appearance.colors.colPanelFrost
@@ -255,6 +258,7 @@ MouseArea {
                 optics: Appearance.liquidGlass.panelOptics
                 backdropEffect: lockBackdropSource
                 backdropItem: lockBackdrop
+                backdropSync: lockBackdrop.width + lockBackdrop.height + root.entrance
                 hoverWobble: true
                 radius: 26
                 color: Appearance.colors.colPanelFrost
@@ -353,6 +357,7 @@ MouseArea {
                 optics: Appearance.liquidGlass.pillOptics
                 backdropEffect: lockBackdropSource
                 backdropItem: lockBackdrop
+                backdropSync: lockBackdrop.width + lockBackdrop.height + root.entrance
                 hoverWobble: true
                 dropletEnabled: true
                 dropletSizeRatio: 0.32
@@ -432,7 +437,8 @@ MouseArea {
             floating: Appearance.liquidGlass.enabled
             optics: Appearance.liquidGlass.pillOptics
             backdropEffect: lockBackdropSource
-            backdropSync: root.entrance
+            backdropItem: lockBackdrop
+            backdropSync: lockBackdrop.width + lockBackdrop.height + root.entrance
             cornerRadius: Appearance.liquidGlass.enabled ? 29 : 23
             fillet: Appearance.liquidGlass.enabled ? 0 : 6
             color: Appearance.colors.colPanelFrost
@@ -572,7 +578,8 @@ MouseArea {
             floating: Appearance.liquidGlass.enabled
             optics: Appearance.liquidGlass.panelOptics
             backdropEffect: lockBackdropSource
-            backdropSync: root.entrance
+            backdropItem: lockBackdrop
+            backdropSync: lockBackdrop.width + lockBackdrop.height + root.entrance
             cornerRadius: Appearance.liquidGlass.enabled ? 30 : Appearance.rounding.verylarge
             fillet: Appearance.liquidGlass.enabled ? 0 : 6
             color: Appearance.colors.colPanelFrost

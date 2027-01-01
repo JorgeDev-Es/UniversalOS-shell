@@ -229,6 +229,8 @@ Slider {
             sourceItem: background
             live: true
             optics: Appearance.liquidGlass.sliderOptics
+            shadowSoft: Appearance.liquidGlass.sliderOptics.shadowSoft ?? 10.0
+            shadowOffset: Appearance.liquidGlass.sliderOptics.shadowOffset ?? 4.0
             radius: height / 2
             tintColor: ColorUtils.transparentize("#ffffff", 0.84)
             rimColor: Appearance.liquidGlass.rimPrimary

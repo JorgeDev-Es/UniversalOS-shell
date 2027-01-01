@@ -23,6 +23,8 @@ Singleton {
         { displayName: Translation.tr("Screenshot region"),       value: "regionSelectorOpen" },
         { displayName: Translation.tr("Screen translator"),       value: "screenTranslatorOpen" },
         { displayName: Translation.tr("On-screen keyboard"),      value: "oskOpen" },
-        { displayName: Translation.tr("Session menu"),            value: "sessionOpen" }
+        { displayName: Translation.tr("Session menu"),            value: "sessionOpen" },
+        { displayName: Translation.tr("Hidden workspace"),        value: "specialHidden" },
+        { displayName: Translation.tr("Scratchpad"),              value: "specialScratchpad" }
     ]
 }

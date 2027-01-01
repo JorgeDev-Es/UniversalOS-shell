@@ -154,9 +154,39 @@ Item {
     }
 
     // ------------------------------------------------------------- the keyboard
-    // Opened with Super, the dock takes the keyboard: Left/Right move a soft sand wash across the
+    // Opened with Super, the dock takes the keyboard: Left/Right move the shared glass pill across the
     // programs, Enter opens the one it is on. -1 is none (typing goes to the search instead).
     property int focusIndex: -1
+    property int hoveredIndex: -1
+    readonly property int targetIndex: root.hoveredIndex >= 0 ? root.hoveredIndex : root.focusIndex
+
+    Timer {
+        id: dockHoverLeaveTimer
+        interval: 65
+        onTriggered: root.hoveredIndex = -1
+    }
+
+    function setDockHover(idx, hovered) {
+        if (!root.enabled)
+            return;
+        if (hovered) {
+            dockHoverLeaveTimer.stop();
+            root.hoveredIndex = idx;
+        } else if (root.hoveredIndex === idx) {
+            dockHoverLeaveTimer.restart();
+        }
+    }
+
+    function clearDockHoverNow() {
+        dockHoverLeaveTimer.stop();
+        root.hoveredIndex = -1;
+    }
+
+    onEnabledChanged: {
+        if (!root.enabled)
+            root.clearDockHoverNow();
+    }
+
     function moveFocus(delta) {
         const count = root.programs.length;
         if (count === 0)
@@ -284,6 +314,7 @@ Item {
         peekTimer.stop();
         followTimer.stop();
         unpeekTimer.stop();
+        root.clearDockHoverNow();
         root.peekEntry = null;
         root.peekCandidate = null;
         root.draggingId = "";
@@ -312,31 +343,229 @@ Item {
     readonly property color inkLit: Appearance.inkFor(92, ColorUtils.mix(Appearance.m3colors.m3onSurface, root.groundDock, 0.18))
     readonly property color inkHot: Appearance.inkFor(92, ColorUtils.mix(Appearance.colors.colPrimary, root.groundDock, 0.22))
 
-    // the keyboard's place: a soft sand wash that slides between the programs
+    // Shared liquid-glass pill gliding horizontally across every dock program (hover, keyboard focus, or drag).
+    // Closed/focused/dragged apps tint subtly toward sand; open hovered apps stay bright clear glass.
     Rectangle {
-        id: focusWash
-        readonly property Item over: root.focusIndex >= 0 ? (programRow.children[root.focusIndex] ?? null) : null
-        x: programRow.x + (focusWash.over?.x ?? 0)
+        id: dockSlidingPill
+        z: 0
+        readonly property Item targetItem: {
+            const _c = programRepeater.count;
+            return dockSlidingPill.itemForIndex(root.targetIndex);
+        }
+        readonly property real targetTrackX: dockSlidingPill.targetItem
+            ? (programRow.x + dockSlidingPill.targetItem.x + (dockSlidingPill.targetItem.dragging ? root.dragOffset : 0))
+            : 0
+        readonly property real targetTrackW: dockSlidingPill.targetItem ? dockSlidingPill.targetItem.width : 0
+        readonly property bool sandMode: dockSlidingPill.targetItem
+            ? (dockSlidingPill.targetItem.dragging
+                || !dockSlidingPill.targetItem.open
+                || dockSlidingPill.targetItem.bandTarget
+                || (root.focusIndex >= 0 && root.hoveredIndex < 0))
+            : false
+        readonly property bool targetPressed: dockSlidingPill.targetItem ? dockSlidingPill.targetItem.isPressed : false
+        readonly property bool targetTaking: dockSlidingPill.targetItem ? dockSlidingPill.targetItem.taking : false
+        readonly property real targetSwept: dockSlidingPill.targetItem ? dockSlidingPill.targetItem.swept : 1
+        readonly property bool shown: root.targetIndex >= 0 && dockSlidingPill.targetItem !== null
+
+        property bool placed: false
+        property int lastIndex: -1
+        property real edgeLeft: 0
+        property real edgeRight: 0
+
+        function itemForIndex(idx) {
+            if (idx < 0 || idx >= programRepeater.count)
+                return null;
+            return programRepeater.itemAt(idx);
+        }
+
+        function resetPlacement() {
+            dockPillMoveAnim.stop();
+            dockSlidingPill.placed = false;
+            dockSlidingPill.lastIndex = -1;
+        }
+
+        function moveToIndex(idx, forceSnap) {
+            const item = dockSlidingPill.itemForIndex(idx);
+            if (idx < 0 || !item || item.width <= 0)
+                return;
+            // Read live item geometry directly so chained bindings never supply stale coordinates.
+            const newLeft = programRow.x + item.x + (item.dragging ? root.dragOffset : 0);
+            const newRight = newLeft + item.width;
+            if (forceSnap || !dockSlidingPill.placed || item.dragging) {
+                dockPillMoveAnim.stop();
+                dockSlidingPill.edgeLeft = newLeft;
+                dockSlidingPill.edgeRight = newRight;
+                dockSlidingPill.placed = true;
+                dockSlidingPill.lastIndex = idx;
+                return;
+            }
+            if (idx === dockSlidingPill.lastIndex)
+                return;
+            const movingRight = newLeft > dockSlidingPill.edgeLeft + 0.5
+                || (Math.abs(newLeft - dockSlidingPill.edgeLeft) <= 0.5 && newRight > dockSlidingPill.edgeRight);
+            dockPillMoveAnim.stop();
+            dockLeftEdgeAnim.from = dockSlidingPill.edgeLeft;
+            dockLeftEdgeAnim.to = newLeft;
+            dockLeftEdgeAnim.duration = movingRight
+                ? Appearance.animationCurves.expressiveSlowEffectsDuration
+                : Appearance.animationCurves.expressiveDefaultEffectsDuration;
+            dockRightEdgeAnim.from = dockSlidingPill.edgeRight;
+            dockRightEdgeAnim.to = newRight;
+            dockRightEdgeAnim.duration = movingRight
+                ? Appearance.animationCurves.expressiveDefaultEffectsDuration
+                : Appearance.animationCurves.expressiveSlowEffectsDuration;
+            dockSlidingPill.lastIndex = idx;
+            dockPillMoveAnim.start();
+        }
+
+        function snapIfSettled() {
+            const idx = root.targetIndex;
+            if (idx < 0)
+                return;
+            const item = dockSlidingPill.itemForIndex(idx);
+            if (!item || item.width <= 0)
+                return;
+            if (dockPillMoveAnim.running && !item.dragging)
+                return;
+            if (!dockSlidingPill.placed || item.dragging) {
+                dockSlidingPill.moveToIndex(idx, true);
+                return;
+            }
+            if (idx !== dockSlidingPill.lastIndex)
+                return;
+            const newLeft = programRow.x + item.x;
+            const newRight = newLeft + item.width;
+            if (Math.abs(dockSlidingPill.edgeLeft - newLeft) >= 0.5
+                || Math.abs(dockSlidingPill.edgeRight - newRight) >= 0.5) {
+                dockSlidingPill.edgeLeft = newLeft;
+                dockSlidingPill.edgeRight = newRight;
+            }
+        }
+
+        ParallelAnimation {
+            id: dockPillMoveAnim
+            NumberAnimation {
+                id: dockLeftEdgeAnim
+                target: dockSlidingPill
+                property: "edgeLeft"
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+            }
+            NumberAnimation {
+                id: dockRightEdgeAnim
+                target: dockSlidingPill
+                property: "edgeRight"
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+            }
+        }
+
+        Connections {
+            target: root
+            function onTargetIndexChanged() {
+                dockSlidingPill.moveToIndex(root.targetIndex, false);
+            }
+        }
+
+        x: Math.min(dockSlidingPill.edgeLeft, dockSlidingPill.edgeRight)
         y: programRow.y
-        width: focusWash.over?.width ?? root.tile
+        width: Math.max(0, Math.abs(dockSlidingPill.edgeRight - dockSlidingPill.edgeLeft))
         height: root.tile
-        radius: 16
-        color: root.colSandWash
-        opacity: focusWash.over ? 1 : 0
-        Behavior on x {
-            enabled: focusWash.opacity > 0
-            Anim {
-                type: Anim.EmphasizedSmall
-            }
-        }
-        Behavior on width {
-            Anim {
-                type: Anim.EmphasizedSmall
-            }
-        }
+        radius: Math.min(height / 2, width / 2)
+        opacity: dockSlidingPill.shown ? dockSlidingPill.targetSwept : 0
+        visible: opacity > 0.01
+        scale: (0.92 + 0.08 * dockSlidingPill.targetSwept)
+            * (dockSlidingPill.shown ? 1.0 : 0.94)
+            * (dockSlidingPill.targetPressed ? 0.95 : 1.0)
+            * (dockSlidingPill.targetTaking ? 1.08 : 1.0)
+
         Behavior on opacity {
-            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+            NumberAnimation { duration: dockSlidingPill.shown ? 120 : 150; easing.type: Easing.OutCubic }
         }
+        Behavior on scale {
+            Anim { type: Anim.FastSpatial }
+        }
+
+        border.width: 1
+        border.color: ColorUtils.transparentize(Tacit.inkMain, dockSlidingPill.sandMode ? 0.48 : 0.52)
+        Behavior on border.color {
+            ColorAnimation { duration: 140; easing.type: Easing.OutCubic }
+        }
+        gradient: Gradient {
+            GradientStop {
+                position: 0.0
+                color: dockSlidingPill.sandMode
+                    ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.68)
+                    : ColorUtils.transparentize(Tacit.inkMain, 0.76)
+                Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+            }
+            GradientStop {
+                position: 0.45
+                color: dockSlidingPill.sandMode
+                    ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78)
+                    : ColorUtils.transparentize(Tacit.inkMain, 0.94)
+                Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+            }
+            GradientStop {
+                position: 1.0
+                color: dockSlidingPill.sandMode
+                    ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.74)
+                    : ColorUtils.transparentize(Tacit.inkMain, 0.86)
+                Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+            }
+        }
+
+        // Curved top specular lens highlight
+        Rectangle {
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Math.min(parent.radius * 0.55, parent.width * 0.28)
+            anchors.rightMargin: Math.min(parent.radius * 0.55, parent.width * 0.28)
+            height: 1
+            radius: 0.5
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop {
+                    position: 0.5
+                    color: ColorUtils.transparentize(Tacit.inkMain, dockSlidingPill.sandMode ? 0.36 : 0.38)
+                    Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
+        // Soft bottom inner reflection lip
+        Rectangle {
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 1
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Math.min(parent.radius * 0.7, parent.width * 0.32)
+            anchors.rightMargin: Math.min(parent.radius * 0.7, parent.width * 0.32)
+            height: 1
+            radius: 0.5
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop {
+                    position: 0.5
+                    color: ColorUtils.transparentize(Tacit.inkMain, dockSlidingPill.sandMode ? 0.62 : 0.66)
+                    Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
+
+        onTargetItemChanged: dockSlidingPill.snapIfSettled()
+        onTargetTrackXChanged: dockSlidingPill.snapIfSettled()
+        onTargetTrackWChanged: dockSlidingPill.snapIfSettled()
+        onOpacityChanged: {
+            if (dockSlidingPill.opacity <= 0.01 && !dockSlidingPill.shown)
+                dockSlidingPill.resetPlacement();
+        }
+        Component.onCompleted: dockSlidingPill.moveToIndex(root.targetIndex, true)
     }
 
     // Where you are: Praxis's sand tick under the program, one mark that travels to the next program you go to. It
@@ -378,6 +607,7 @@ Item {
     // the row
     Row {
         id: programRow
+        z: 1
         x: 18
         y: (root.rowHeight - root.tile) / 2 - 3
         spacing: 6
@@ -389,7 +619,15 @@ Item {
         }
 
         Repeater {
+            id: programRepeater
             model: root.programs
+            onCountChanged: {
+                if (root.hoveredIndex >= programRepeater.count)
+                    root.clearDockHoverNow();
+                if (root.focusIndex >= programRepeater.count)
+                    root.focusIndex = programRepeater.count - 1;
+                dockSlidingPill.snapIfSettled();
+            }
             Rectangle {
                 id: pill
                 required property var modelData
@@ -399,6 +637,8 @@ Item {
                 readonly property bool here: pill.modelData.toplevels.some(t => t.activated && WindowBand.heldAs(t) === "")
                 readonly property bool starting: root.launching === pill.appId && !pill.open
                 readonly property bool hovered: pillArea.containsMouse
+                readonly property bool isPressed: pillArea.pressed
+                readonly property bool pillCovered: root.targetIndex === pill.index
                 onOpenChanged: if (pill.open && root.launching === pill.appId) root.launching = ""
                 readonly property string appId: modelData.appId
                 readonly property bool pinned: modelData.pinned
@@ -458,54 +698,61 @@ Item {
                 readonly property bool hot: pill.dragging || pill.hovered && !pill.open || pill.bandTarget
                 readonly property bool lit: pill.open && (pill.here || pill.peeked)
                 readonly property color ink: pill.hot ? root.inkHot : pill.lit ? root.inkLit : pill.open ? root.inkOpen : root.inkClosed
-                // closed programs bare, open ones on the wash ("on"), a step brighter where you are or peeked; pointed
-                // at, a closed one in sand — with Liquid Glass rim & curved top/bottom specular sheen
-                color: pill.hot ? root.colSandWash : "transparent"
-                border.width: (pill.hot || pill.lit || pill.open) ? 1 : 0
-                border.color: ColorUtils.transparentize(Tacit.inkMain, pill.hot ? 0.48 : (pill.lit ? 0.56 : 0.74))
-                gradient: (!pill.hot && (pill.lit || pill.open)) ? dockGlassGrad : null
+                // Hover/focus/drag highlight is drawn by the single shared dockSlidingPill behind the row;
+                // open apps keep a quiet resting glass wash that fades out when the shared pill sits on them.
+                color: "transparent"
 
-                Gradient {
-                    id: dockGlassGrad
-                    GradientStop { position: 0.0; color: ColorUtils.transparentize(Tacit.inkMain, pill.lit ? 0.78 : 0.86) }
-                    GradientStop { position: 0.45; color: ColorUtils.transparentize(Tacit.inkMain, pill.lit ? 0.94 : 0.96) }
-                    GradientStop { position: 1.0; color: ColorUtils.transparentize(Tacit.inkMain, pill.lit ? 0.87 : 0.92) }
-                }
-
-                // Curved top specular lens highlight
                 Rectangle {
-                    visible: pill.hot || pill.lit || pill.open
-                    anchors.top: parent.top
-                    anchors.topMargin: 1
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.leftMargin: parent.radius * 0.55
-                    anchors.rightMargin: parent.radius * 0.55
-                    height: 1
-                    radius: 0.5
+                    id: restingOpenBg
+                    z: -1
+                    anchors.fill: parent
+                    radius: pill.radius
+                    opacity: (pill.open && !pill.pillCovered) ? 1 : 0
+                    visible: opacity > 0.01
+                    border.width: 1
+                    border.color: ColorUtils.transparentize(Tacit.inkMain, pill.lit ? 0.56 : 0.74)
                     gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, pill.hot ? 0.36 : (pill.lit ? 0.40 : 0.62)) }
-                        GradientStop { position: 1.0; color: "transparent" }
+                        GradientStop { position: 0.0; color: ColorUtils.transparentize(Tacit.inkMain, pill.lit ? 0.78 : 0.86) }
+                        GradientStop { position: 0.45; color: ColorUtils.transparentize(Tacit.inkMain, pill.lit ? 0.94 : 0.96) }
+                        GradientStop { position: 1.0; color: ColorUtils.transparentize(Tacit.inkMain, pill.lit ? 0.87 : 0.92) }
                     }
-                }
-                // Soft bottom inner reflection lip
-                Rectangle {
-                    visible: pill.hot || pill.lit || pill.open
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 1
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.leftMargin: parent.radius * 0.7
-                    anchors.rightMargin: parent.radius * 0.7
-                    height: 1
-                    radius: 0.5
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, pill.hot ? 0.62 : (pill.lit ? 0.68 : 0.80)) }
-                        GradientStop { position: 1.0; color: "transparent" }
+                    Behavior on opacity {
+                        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                    }
+
+                    // Curved top specular lens highlight
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.topMargin: 1
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: parent.radius * 0.55
+                        anchors.rightMargin: parent.radius * 0.55
+                        height: 1
+                        radius: 0.5
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: "transparent" }
+                            GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, pill.lit ? 0.40 : 0.62) }
+                            GradientStop { position: 1.0; color: "transparent" }
+                        }
+                    }
+                    // Soft bottom inner reflection lip
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 1
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: parent.radius * 0.7
+                        anchors.rightMargin: parent.radius * 0.7
+                        height: 1
+                        radius: 0.5
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: "transparent" }
+                            GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, pill.lit ? 0.68 : 0.80) }
+                            GradientStop { position: 1.0; color: "transparent" }
+                        }
                     }
                 }
                 opacity: pill.swept
@@ -520,9 +767,6 @@ Item {
                     Anim {
                         type: Anim.Emphasized
                     }
-                }
-                Behavior on color {
-                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                 }
 
                 // hidden by the window band: the tick's outline where it would be, so the window has a way back
@@ -651,8 +895,14 @@ Item {
                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                     property real pressX: 0
                     property bool moved: false
-                    onEntered: root.rest(pill.modelData)
-                    onExited: root.leave()
+                    onEntered: {
+                        root.setDockHover(pill.index, true);
+                        root.rest(pill.modelData);
+                    }
+                    onExited: {
+                        root.setDockHover(pill.index, false);
+                        root.leave();
+                    }
                     onPressed: mouse => {
                         pillArea.pressX = mouse.x;
                         pillArea.moved = false;

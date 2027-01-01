@@ -173,6 +173,8 @@ Switch {
             live: true
             optics: Appearance.liquidGlass.switchOptics
             refract: Appearance.liquidGlass.switchOptics.refract * root.scale
+            shadowSoft: (Appearance.liquidGlass.switchOptics.shadowSoft ?? 8.0) * root.scale
+            shadowOffset: (Appearance.liquidGlass.switchOptics.shadowOffset ?? 3.0) * root.scale
             radius: height / 2
             tintColor: ColorUtils.transparentize(root.checked ? root.thumbColor : root.thumbColorOff, 0.82)
             rimColor: Appearance.liquidGlass.rimPrimary

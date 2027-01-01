@@ -703,11 +703,11 @@ Scope {
         description: "Toggles search on release"
 
         onPressed: {
-            GlobalStates.superReleaseMightTrigger = true;
+            GlobalStates.superReleaseMightTrigger = WindowBand.dragAddress.length === 0;
         }
 
         onReleased: {
-            if (!GlobalStates.superReleaseMightTrigger) {
+            if (!GlobalStates.superReleaseMightTrigger || WindowBand.dragAddress.length > 0) {
                 GlobalStates.superReleaseMightTrigger = true;
                 return;
             }

@@ -9,6 +9,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import UniversalOS.LiquidGlass 1.0
 import "SwitcherCaption.js" as SwitcherCaption
 
 /**
@@ -49,6 +50,36 @@ Item {
         return Array.from(used).sort((a, b) => a - b);
     }
 
+    // Special workspaces shown under the main row only when they hold windows.
+    readonly property var scratchpadWindows: root.windows.filter(w => w.mapped !== false && w.workspace?.name === "special:special")
+    readonly property var hiddenWindows: root.windows.filter(w => w.mapped !== false && w.workspace?.name === "special:universalos-hidden")
+    readonly property var specialWorkspaces: {
+        const list = [];
+        if (root.scratchpadWindows.length > 0) {
+            list.push({
+                key: "scratchpad",
+                wsName: "special:special",
+                toggleName: "special",
+                label: "Scratchpad",
+                icon: "layers",
+                windows: root.scratchpadWindows
+            });
+        }
+        if (root.hiddenWindows.length > 0) {
+            list.push({
+                key: "hidden",
+                wsName: "special:universalos-hidden",
+                toggleName: "universalos-hidden",
+                label: "Hidden",
+                icon: "move_to_inbox",
+                windows: root.hiddenWindows
+            });
+        }
+        return list;
+    }
+    readonly property bool hasSpecialWorkspaces: root.specialWorkspaces.length > 0
+    readonly property string activeSpecialWorkspaceName: root.monitorData?.specialWorkspace?.name ?? ""
+
     // Layout, in the notch's terms: the 34 px strip on top, then the cards. The sheet is as wide as
     // the cards need, and the cards shrink to fit the screen.
     readonly property real stripHeight: 34
@@ -57,9 +88,11 @@ Item {
     readonly property real numeralHeight: 18
     readonly property real numeralGap: 4
     readonly property real bottomPadding: 24
+    readonly property real specialSectionGap: root.hasSpecialWorkspaces ? 16 : 0
+    readonly property real specialHeaderHeight: 18
     readonly property real fillet: Appearance.liquidGlass.enabled ? 0 : 6
     readonly property real openRadius: Appearance.liquidGlass.enabled ? 30 : 24
-    readonly property int count: root.workspaceIds.length
+    readonly property int count: Math.max(root.workspaceIds.length, root.specialWorkspaces.length)
     readonly property real maxCardWidth: 224
     readonly property real minCardWidth: 64
     readonly property real screenWidth: root.screen?.width ?? 1920
@@ -97,13 +130,21 @@ Item {
 
     property int draggingFromWorkspace: -1
     property int draggingTargetWorkspace: -1
+    property string draggingFromSpecial: ""
+    property string draggingTargetSpecial: ""
     property int windowZ: 1
     property int windowDraggingZ: 99999
 
     readonly property real cardsWidth: root.count * root.workspaceImplicitWidth + (root.count - 1) * root.cardGap
+    readonly property real specialCardsWidth: root.specialWorkspaces.length > 0
+        ? (root.specialWorkspaces.length * root.workspaceImplicitWidth + (root.specialWorkspaces.length - 1) * root.cardGap)
+        : 0
     readonly property real cardsTop: root.stripHeight + 10 + root.numeralHeight + root.numeralGap
+    readonly property real specialSectionHeight: root.hasSpecialWorkspaces
+        ? (root.specialSectionGap + root.specialHeaderHeight + root.numeralGap + root.workspaceImplicitHeight)
+        : 0
     readonly property real fullWidth: root.cardsWidth + 2 * root.sidePadding
-    readonly property real fullHeight: root.cardsTop + root.workspaceImplicitHeight + root.captionHeight + root.bottomPadding
+    readonly property real fullHeight: root.cardsTop + root.workspaceImplicitHeight + root.specialSectionHeight + root.captionHeight + root.bottomPadding
 
     // 0 is the closed notch, 1 the open sheet. The notch's open spring (IslandContent.qml
     // geometryCurve), so the sheet grows out of the notch and settles the way its own sheets do.
@@ -124,6 +165,7 @@ Item {
         root.openness = 1;
     }
     Behavior on openness {
+        enabled: !root.embedded
         NumberAnimation {
             id: openAnimation
             duration: root.closing ? 450 : Appearance.animationCurves.expressiveDefaultSpatialDuration
@@ -250,28 +292,63 @@ Item {
                                 }
                             }
 
-                            Rectangle { // Workspace
+                            Item { // Workspace
                                 id: workspace
                                 property int workspaceValue: column.modelData
                                 property bool hoveredWhileDragging: false
 
                                 implicitWidth: root.workspaceImplicitWidth
                                 implicitHeight: root.workspaceImplicitHeight
-                                radius: Appearance.liquidGlass.enabled ? 16 : Appearance.rounding.small
-                                color: hoveredWhileDragging
-                                    ? (Appearance.liquidGlass.enabled ? Appearance.liquidGlass.pillFillHover : Appearance.m3colors.m3surfaceContainerHigh)
-                                    : (Appearance.liquidGlass.enabled ? Appearance.liquidGlass.pillFill : Appearance.m3colors.m3surfaceContainerLow)
-                                border.width: hoveredWhileDragging ? 2 : (Appearance.liquidGlass.enabled ? 1 : 0)
-                                border.color: hoveredWhileDragging
-                                    ? Appearance.colors.colSecondary
-                                    : (Appearance.liquidGlass.enabled ? Appearance.liquidGlass.pillBorder : "transparent")
+
+                                readonly property real cardRadius: 4
+
+                                LiquidGlassSurface {
+                                    anchors.fill: parent
+                                    visible: Appearance.liquidGlass.enabled
+                                    mode: "bezel"
+                                    darkMode: Appearance.liquidGlass.isDark
+                                    surfaceColor: Appearance.liquidGlass.surfaceColor
+                                    prismColor: Appearance.liquidGlass.prismColor
+                                    prismStrength: Appearance.liquidGlass.prismStrength
+                                    minCompositorAlpha: 0.06
+                                    glassAlpha: Appearance.liquidGlass.isDark ? 0.14 : 0.18
+                                    bevel: 42.0
+                                    bezelDepth: 18.0
+                                    bezelBend: 11.0
+                                    bezelZoom: 1.06
+                                    bezelSplit: 0.25
+                                    bezelShine: Appearance.liquidGlass.isDark ? 0.78 : 0.68
+                                    rim: Appearance.liquidGlass.isDark ? 0.78 : 0.70
+                                    inner: Appearance.liquidGlass.isDark ? 0.14 : 0.09
+                                    topRefl: Appearance.liquidGlass.isDark ? 0.24 : 0.18
+                                    radius: workspace.cardRadius
+                                    color: workspace.hoveredWhileDragging ? Appearance.liquidGlass.pillFillHover : Appearance.colors.colPanelFrost
+                                    borderWidth: 0
+                                    borderAlpha: 0
+                                    outlineAlpha: Appearance.liquidGlass.isDark ? 0.16 : 0.08
+                                    shadowEnabled: false
+                                    interactive: true
+                                    hoverWobble: false
+                                    dropletEnabled: false
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: !Appearance.liquidGlass.enabled || workspace.hoveredWhileDragging
+                                    radius: workspace.cardRadius
+                                    color: Appearance.liquidGlass.enabled
+                                        ? "transparent"
+                                        : (workspace.hoveredWhileDragging ? Appearance.m3colors.m3surfaceContainerHigh : Appearance.m3colors.m3surfaceContainerLow)
+                                    border.width: workspace.hoveredWhileDragging ? 2 : 0
+                                    border.color: workspace.hoveredWhileDragging ? Appearance.colors.colSecondary : "transparent"
+                                }
 
                                 MouseArea {
                                     id: workspaceArea
                                     anchors.fill: parent
                                     acceptedButtons: Qt.LeftButton
                                     onPressed: {
-                                        if (root.draggingTargetWorkspace === -1) {
+                                        if (root.draggingTargetWorkspace === -1 && root.draggingTargetSpecial.length === 0) {
                                             GlobalStates.overviewOpen = false
                                             TopPanelManager.close()
                                             Hyprland.dispatch(`hl.dsp.focus({ workspace = ${workspace.workspaceValue} })`)
@@ -282,8 +359,9 @@ Item {
                                 DropArea {
                                     anchors.fill: parent
                                     onEntered: {
+                                        root.draggingTargetSpecial = ""
                                         root.draggingTargetWorkspace = workspace.workspaceValue
-                                        if (root.draggingFromWorkspace == root.draggingTargetWorkspace) return;
+                                        if (root.draggingFromSpecial.length === 0 && root.draggingFromWorkspace == root.draggingTargetWorkspace) return;
                                         workspace.hoveredWhileDragging = true
                                     }
                                     onExited: {
@@ -298,6 +376,7 @@ Item {
 
                 Item { // Windows, over the cards
                     id: windowSpace
+                    z: root.draggingFromSpecial.length > 0 ? 5 : 10
                     x: workspaceRow.x
                     y: workspaceRow.y + root.numeralHeight + root.numeralGap
                     width: root.cardsWidth
@@ -378,10 +457,17 @@ Item {
                                 }
                                 onReleased: {
                                     const targetWorkspace = root.draggingTargetWorkspace
+                                    const targetSpecial = root.draggingTargetSpecial
                                     window.pressed = false
                                     window.Drag.active = false
                                     root.draggingFromWorkspace = -1
-                                    if (targetWorkspace !== -1 && targetWorkspace !== windowData?.workspace.id) {
+                                    if (targetSpecial.length > 0) {
+                                        root.draggingTargetSpecial = ""
+                                        if (targetSpecial === "special:universalos-hidden")
+                                            Quickshell.execDetached(["hyprctl", "universalosgrip", "hide", window.windowData?.address ?? ""])
+                                        else
+                                            Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${targetSpecial}", follow = false, window = "address:${window.windowData?.address}" })`)
+                                    } else if (targetWorkspace !== -1 && targetWorkspace !== windowData?.workspace.id) {
                                         Hyprland.dispatch(`hl.dsp.window.move({ workspace = ${targetWorkspace}, follow = false, window = "address:${window.windowData?.address}" })`)
                                     }
                                     else {
@@ -434,10 +520,311 @@ Item {
                     }
                 }
 
+                Row { // Special workspaces (Scratchpad / Hidden) shown only when populated
+                    id: specialRow
+                    visible: root.hasSpecialWorkspaces
+                    x: root.sidePadding
+                    y: windowSpace.y + root.workspaceImplicitHeight + root.specialSectionGap
+                    spacing: root.cardGap
+
+                    Repeater {
+                        model: ScriptModel {
+                            values: root.specialWorkspaces
+                        }
+                        delegate: Column {
+                            id: specCol
+                            required property var modelData
+                            readonly property bool current: root.activeSpecialWorkspaceName === specCol.modelData.wsName
+                            spacing: root.numeralGap
+
+                            Row {
+                                height: root.specialHeaderHeight
+                                spacing: 6
+
+                                MaterialSymbol {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: specCol.modelData.icon
+                                    iconSize: 14
+                                    color: specCol.current ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                                }
+
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: specCol.modelData.label
+                                    font.family: Appearance.font.family.main
+                                    font.pixelSize: 13
+                                    font.weight: Font.Medium
+                                    color: specCol.current ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                                }
+
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: specCol.modelData.windows.length
+                                    font.family: Appearance.font.family.numbers
+                                    font.pixelSize: 12
+                                    color: Tacit.inkMeta
+                                }
+
+                                Rectangle {
+                                    visible: specCol.current
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 4
+                                    height: 4
+                                    radius: 2
+                                    color: Appearance.colors.colPrimary
+                                }
+                            }
+
+                            Item {
+                                id: specCard
+                                property string wsName: specCol.modelData.wsName
+                                property string toggleName: specCol.modelData.toggleName
+                                property bool hoveredWhileDragging: false
+
+                                implicitWidth: root.workspaceImplicitWidth
+                                implicitHeight: root.workspaceImplicitHeight
+
+                                readonly property real cardRadius: 4
+
+                                LiquidGlassSurface {
+                                    anchors.fill: parent
+                                    visible: Appearance.liquidGlass.enabled
+                                    mode: "bezel"
+                                    darkMode: Appearance.liquidGlass.isDark
+                                    surfaceColor: Appearance.liquidGlass.surfaceColor
+                                    prismColor: Appearance.liquidGlass.prismColor
+                                    prismStrength: Appearance.liquidGlass.prismStrength
+                                    minCompositorAlpha: 0.06
+                                    glassAlpha: Appearance.liquidGlass.isDark ? 0.14 : 0.18
+                                    bevel: 42.0
+                                    bezelDepth: 18.0
+                                    bezelBend: 11.0
+                                    bezelZoom: 1.06
+                                    bezelSplit: 0.25
+                                    bezelShine: Appearance.liquidGlass.isDark ? 0.78 : 0.68
+                                    rim: Appearance.liquidGlass.isDark ? 0.78 : 0.70
+                                    inner: Appearance.liquidGlass.isDark ? 0.14 : 0.09
+                                    topRefl: Appearance.liquidGlass.isDark ? 0.24 : 0.18
+                                    radius: specCard.cardRadius
+                                    color: specCard.hoveredWhileDragging ? Appearance.liquidGlass.pillFillHover : Appearance.colors.colPanelFrost
+                                    borderWidth: 0
+                                    borderAlpha: 0
+                                    outlineAlpha: Appearance.liquidGlass.isDark ? 0.16 : 0.08
+                                    shadowEnabled: false
+                                    interactive: true
+                                    hoverWobble: false
+                                    dropletEnabled: false
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: !Appearance.liquidGlass.enabled || specCard.hoveredWhileDragging
+                                    radius: specCard.cardRadius
+                                    color: Appearance.liquidGlass.enabled
+                                        ? "transparent"
+                                        : (specCard.hoveredWhileDragging ? Appearance.m3colors.m3surfaceContainerHigh : Appearance.m3colors.m3surfaceContainerLow)
+                                    border.width: specCard.hoveredWhileDragging ? 2 : 0
+                                    border.color: specCard.hoveredWhileDragging ? Appearance.colors.colSecondary : "transparent"
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.LeftButton
+                                    onPressed: {
+                                        if (root.draggingTargetWorkspace === -1 && root.draggingTargetSpecial.length === 0) {
+                                            GlobalStates.overviewOpen = false
+                                            TopPanelManager.close()
+                                            Hyprland.dispatch(`hl.dsp.workspace.toggle_special("${specCard.toggleName}")`)
+                                        }
+                                    }
+                                }
+
+                                DropArea {
+                                    anchors.fill: parent
+                                    onEntered: {
+                                        root.draggingTargetWorkspace = -1
+                                        root.draggingTargetSpecial = specCard.wsName
+                                        if (root.draggingFromSpecial === specCard.wsName) return;
+                                        specCard.hoveredWhileDragging = true
+                                    }
+                                    onExited: {
+                                        specCard.hoveredWhileDragging = false
+                                        if (root.draggingTargetSpecial === specCard.wsName) root.draggingTargetSpecial = ""
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Item { // Windows inside Scratchpad / Hidden cards
+                    id: specialWindowSpace
+                    visible: root.hasSpecialWorkspaces
+                    z: root.draggingFromSpecial.length > 0 ? 10 : 5
+                    x: specialRow.x
+                    y: specialRow.y + root.specialHeaderHeight + root.numeralGap
+                    width: root.specialCardsWidth
+                    height: root.workspaceImplicitHeight
+
+                    Repeater {
+                        model: ScriptModel {
+                            values: {
+                                const out = [];
+                                const byAddr = {};
+                                for (const t of ToplevelManager.toplevels.values) {
+                                    const addr = `0x${t.HyprlandToplevel?.address}`;
+                                    byAddr[addr] = t;
+                                }
+                                const pad = 6;
+                                const gap = 6;
+                                const cardW = root.workspaceImplicitWidth;
+                                const cardH = root.workspaceImplicitHeight;
+                                for (let si = 0; si < root.specialWorkspaces.length; si++) {
+                                    const spec = root.specialWorkspaces[si];
+                                    const list = spec.windows.filter(w => byAddr[w.address] !== undefined);
+                                    const n = list.length;
+                                    if (n === 0)
+                                        continue;
+                                    const cols = n === 1 ? 1 : (n <= 4 ? 2 : Math.ceil(Math.sqrt(n)));
+                                    const rows = Math.ceil(n / cols);
+                                    const innerW = Math.max(12, cardW - pad * 2);
+                                    const innerH = Math.max(12, cardH - pad * 2);
+                                    const cellW = (innerW - (cols - 1) * gap) / cols;
+                                    const cellH = (innerH - (rows - 1) * gap) / rows;
+                                    const cardX = (cardW + root.cardGap) * si;
+                                    for (let wi = 0; wi < n; wi++) {
+                                        const win = list[wi];
+                                        const col = wi % cols;
+                                        const row = Math.floor(wi / cols);
+                                        const cx = cardX + pad + col * (cellW + gap);
+                                        const cy = pad + row * (cellH + gap);
+                                        const rawW = Math.max(1, win.size?.[0] ?? 1280);
+                                        const rawH = Math.max(1, win.size?.[1] ?? 720);
+                                        const fit = Math.min(cellW / rawW, cellH / rawH);
+                                        const tw = Math.max(16, rawW * fit);
+                                        const th = Math.max(16, rawH * fit);
+                                        out.push({
+                                            toplevel: byAddr[win.address],
+                                            address: win.address,
+                                            tileX: Math.round(cx + (cellW - tw) * 0.5),
+                                            tileY: Math.round(cy + (cellH - th) * 0.5),
+                                            tileW: Math.round(tw),
+                                            tileH: Math.round(th)
+                                        });
+                                    }
+                                }
+                                return out;
+                            }
+                        }
+                        delegate: OverviewWindow {
+                            id: specWin
+                            required property var modelData
+                            property string address: specWin.modelData.address
+                            property int monitorId: windowData?.monitor ?? -1
+                            property var monitor: HyprlandData.monitors.find(m => m.id == monitorId) ?? root.monitorData
+                            toplevel: specWin.modelData.toplevel
+                            sheetSettled: !openAnimation.running && !root.closing
+                            monitorData: specWin.monitor
+                            scale: root.scale
+                            widgetMonitor: HyprlandData.monitors.find(m => m.id == root.monitor.id)
+                            windowData: root.windowByAddress[specWin.address]
+                            centerIcons: false
+                            iconToWindowRatio: 0.16
+                            opacity: 1
+
+                            initX: specWin.modelData.tileX
+                            initY: specWin.modelData.tileY
+                            targetWindowWidth: specWin.modelData.tileW
+                            targetWindowHeight: specWin.modelData.tileH
+
+                            readonly property real tileRadius: Math.min(Appearance.rounding.verysmall, Math.min(specWin.modelData.tileW, specWin.modelData.tileH) / 4)
+                            topLeftRadius: tileRadius
+                            topRightRadius: tileRadius
+                            bottomLeftRadius: tileRadius
+                            bottomRightRadius: tileRadius
+
+                            Timer {
+                                id: resetSpecWinPos
+                                interval: Config.options.hacks.arbitraryRaceConditionDelay
+                                repeat: false
+                                running: false
+                                onTriggered: {
+                                    specWin.x = specWin.modelData.tileX
+                                    specWin.y = specWin.modelData.tileY
+                                }
+                            }
+
+                            z: Drag.active ? root.windowDraggingZ : (root.windowZ + (windowData?.floating ?? 0) + (windowData?.fullscreen ?? 0) * 2)
+                            Drag.hotSpot.x: width / 2
+                            Drag.hotSpot.y: height / 2
+                            MouseArea {
+                                id: specDragArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onEntered: specWin.hovered = true
+                                onExited: specWin.hovered = false
+                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                                drag.target: parent
+                                onPressed: (mouse) => {
+                                    root.draggingFromWorkspace = -1
+                                    root.draggingFromSpecial = specWin.windowData?.workspace?.name ?? ""
+                                    specWin.pressed = true
+                                    specWin.Drag.active = true
+                                    specWin.Drag.source = specWin
+                                    specWin.Drag.hotSpot.x = mouse.x
+                                    specWin.Drag.hotSpot.y = mouse.y
+                                }
+                                onReleased: {
+                                    const fromSpecial = root.draggingFromSpecial
+                                    const targetWorkspace = root.draggingTargetWorkspace
+                                    const targetSpecial = root.draggingTargetSpecial
+                                    specWin.pressed = false
+                                    specWin.Drag.active = false
+                                    root.draggingFromSpecial = ""
+                                    root.draggingTargetSpecial = ""
+                                    root.draggingTargetWorkspace = -1
+                                    if (targetWorkspace !== -1) {
+                                        Hyprland.dispatch(`hl.dsp.window.move({ workspace = ${targetWorkspace}, follow = false, window = "address:${specWin.windowData?.address}" })`)
+                                    } else if (targetSpecial.length > 0 && targetSpecial !== fromSpecial) {
+                                        if (targetSpecial === "special:universalos-hidden")
+                                            Quickshell.execDetached(["hyprctl", "universalosgrip", "hide", specWin.windowData?.address ?? ""])
+                                        else
+                                            Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${targetSpecial}", follow = false, window = "address:${specWin.windowData?.address}" })`)
+                                    } else {
+                                        resetSpecWinPos.restart()
+                                    }
+                                }
+                                onClicked: (event) => {
+                                    if (!specWin.windowData) return;
+
+                                    if (event.button === Qt.LeftButton) {
+                                        GlobalStates.overviewOpen = false
+                                        TopPanelManager.close()
+                                        if (specWin.windowData.workspace?.name === "special:universalos-hidden")
+                                            Quickshell.execDetached(["hyprctl", "universalosgrip", "reopen", specWin.windowData.address])
+                                        else
+                                            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${specWin.windowData.address}" })`)
+                                        event.accepted = true
+                                    } else if (event.button === Qt.MiddleButton) {
+                                        Hyprland.dispatch(`hl.dsp.window.close({ window = "address:${specWin.windowData.address}" })`)
+                                        event.accepted = true
+                                    }
+                                }
+
+                                StyledToolTip {
+                                    extraVisibleCondition: false
+                                    alternativeVisibleCondition: specDragArea.containsMouse && !specWin.Drag.active
+                                    text: specWin.windowData?.title ?? ""
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Row { // The chosen window in full, under the cards: the tiles carry no titles
                     visible: root.captioned
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: windowSpace.y + root.workspaceImplicitHeight + 10
+                    y: windowSpace.y + root.workspaceImplicitHeight + root.specialSectionHeight + 10
                     spacing: 0
                     StyledText {
                         text: root.choiceCaption

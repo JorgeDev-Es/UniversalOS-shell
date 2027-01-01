@@ -356,7 +356,7 @@ Item {
             floating: Appearance.liquidGlass.enabled
             optics: Appearance.liquidGlass.panelOptics
             backdropSource: Appearance.liquidGlass.enabled ? curtain : null
-            backdropLive: true
+            backdropLive: root.shown || strip.height > 1
             backdropSync: strip.width + strip.height + root.panX + root.panY
             cornerRadius: Appearance.liquidGlass.enabled ? 36 : Appearance.rounding.verylarge
             fillet: Appearance.liquidGlass.enabled ? 0 : strip.fillet

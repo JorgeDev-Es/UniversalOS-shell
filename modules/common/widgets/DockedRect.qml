@@ -45,6 +45,7 @@ Item {
     property var optics: Appearance.liquidGlass.panelOptics
     property Item backdropSource: null
     property ShaderEffectSource backdropEffect: null
+    property Item backdropItem: null
     property bool backdropLive: false
     property real backdropSync: 0
     property bool useCompositorPlugin: false
@@ -53,6 +54,7 @@ Item {
     property string compositorMonitor: ""
     property real compositorX: 0
     property real compositorY: 0
+    property real compositorScale: 1.0
 
     function triggerGlow(lx, ly) { floatingGlass.triggerGlow(lx, ly); }
     function triggerDropletPulse(durationSec) { floatingGlass.triggerDropletPulse(durationSec); }
@@ -200,13 +202,15 @@ Item {
         surfaceColor: Appearance.liquidGlass.surfaceColor
         prismColor: Appearance.liquidGlass.prismColor
         prismStrength: Appearance.liquidGlass.prismStrength
-        minCompositorAlpha: 0.05
+        minCompositorAlpha: 0.06
         radius: root.br
         optics: root.optics
+        borderColor: root.borderColor
         borderAlpha: root.optics?.borderAlpha !== undefined ? root.optics.borderAlpha : 0.0
         borderWidth: root.optics?.borderWidth !== undefined ? root.optics.borderWidth : 0.0
         backdropSource: root.backdropSource
         backdropEffect: root.backdropEffect
+        backdropItem: root.backdropItem ?? (root.backdropSource ?? (root.backdropEffect ? root.backdropEffect.sourceItem : null))
         backdropLive: root.backdropLive
         backdropSync: root.backdropSync
         interactive: root.interactive
@@ -222,6 +226,7 @@ Item {
         compositorMonitor: root.compositorMonitor
         compositorX: root.compositorX
         compositorY: root.compositorY
+        compositorScale: root.compositorScale
         shadowEnabled: root.shadowEnabled && (root.backdropEffect !== null || root.backdropSource !== null || (root.useCompositorPlugin && LiquidGlassCompositor.available))
     }
 

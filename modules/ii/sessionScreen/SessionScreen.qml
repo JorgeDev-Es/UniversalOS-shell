@@ -201,7 +201,7 @@ Scope {
                     anchors.fill: parent
                     edge: "bottom-right"
                     floating: Appearance.liquidGlass.enabled
-                    useCompositorPlugin: Appearance.liquidGlass.enabled && sessionRoot.visible && entranceWrapper.offsetScale < 0.995
+                    useCompositorPlugin: Appearance.liquidGlass.enabled && sessionRoot.visible
                     compositorId: "shell:session"
                     compositorMonitor: sessionRoot.screen?.name ?? ""
                     compositorX: (sessionRoot.monitorData?.x ?? 0) + entranceWrapper.x

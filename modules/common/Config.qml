@@ -30,7 +30,7 @@ Singleton {
     // declares, so without a stamp on the file there is no way to tell a value that was never
     // set from one this build no longer knows the name of - and the next settings change writes
     // the loss to disk. migrate() carries a file with a lower stamp forward.
-    readonly property int currentConfigVersion: 3
+    readonly property int currentConfigVersion: 4
 
     function setNestedValue(nestedKey, value) {
         let keys = nestedKey.split(".");
@@ -99,6 +99,11 @@ Singleton {
         if (from < 3 && !root.options.appearance.transparency.enable) {
             root.options.appearance.transparency.enable = true;
             root.options.appearance.transparency.automatic = true;
+        }
+        // v4: bottom corners open the hidden special workspace (left) and scratchpad (right).
+        if (from < 4) {
+            root.options.sidebar.cornerOpen.bottomLeftAction = "specialHidden";
+            root.options.sidebar.cornerOpen.bottomRightAction = "specialScratchpad";
         }
         if (from === root.currentConfigVersion) return;
         root.options.configVersion = root.currentConfigVersion;
@@ -933,8 +938,8 @@ Singleton {
                     property bool clickless: false
                     property int cornerRegionWidth: 250
                     property int cornerRegionHeight: 5
-                    property string bottomLeftAction: "overviewOpen"
-                    property string bottomRightAction: "sidebarRightOpen"
+                    property string bottomLeftAction: "specialHidden"
+                    property string bottomRightAction: "specialScratchpad"
                     property bool visualize: false
                     property bool clicklessCornerEnd: true
                     property int clicklessCornerVerticalOffset: 1

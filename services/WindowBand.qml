@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import qs
 import qs.modules.common
 import qs.modules.common.functions
 
@@ -29,14 +30,13 @@ Singleton {
     readonly property string filePath: FileUtils.trimFileProtocol(`${Directories.state}/user/window-band.json`)
 
     function command(verb, address) {
-        Quickshell.execDetached(["hyprctl", "tacitgrip", verb, address]);
+        Quickshell.execDetached(["hyprctl", "universalosgrip", verb, address]);
     }
     // several windows back at once (the plugin brings them in the reverse of the order they went, the last one in front)
     function reopenAll(addresses) {
         const a = addresses.filter(x => /^0x[0-9a-fA-F]+$/.test(x));
-        // a plugin from before reopen-all answers without "back": then one at a time
         if (a.length > 0)
-            Quickshell.execDetached(["sh", "-c", `hyprctl tacitgrip reopen-all ${a.join(" ")} | grep -q back || for x in ${a.join(" ")}; do hyprctl tacitgrip reopen $x; done`]);
+            Quickshell.execDetached(["hyprctl", "universalosgrip", "reopen-all", ...a]);
     }
     // the menu's rows and the notch's pill
     function act(verb, address) {
@@ -79,14 +79,20 @@ Singleton {
         return (a ?? "").replace(/^0x/, "");
     }
     function heldAs(toplevel) {
-        const a = Hyprland.toplevels.values.find(x => x.wayland === toplevel)?.address ?? "";
-        return a.length > 0 ? (root.held[root.norm(a)] ?? "") : "";
+        const entry = Hyprland.toplevels.values.find(x => x.wayland === toplevel);
+        const a = entry?.address ?? "";
+        const tracked = a.length > 0 ? (root.held[root.norm(a)] ?? "") : "";
+        if (tracked.length > 0)
+            return tracked;
+        if (entry?.lastIpcObject?.workspace?.name === "special:universalos-hidden")
+            return "hidden";
+        return "";
     }
     Process {
         id: heldQuery
         property int tries: 0
         running: true
-        command: ["hyprctl", "tacitgrip", "held"]
+        command: ["hyprctl", "universalosgrip", "held"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -154,7 +160,7 @@ Singleton {
         if (root.dragAddress.length === 0)
             return;
         const s = root.screenOf(root.dragAddress);
-        Quickshell.execDetached(["hyprctl", "tacitgrip", "target", root.dragAddress, "hide",
+        Quickshell.execDetached(["hyprctl", "universalosgrip", "target", root.dragAddress, "hide",
                                  `${s.x + x}`, `${s.y + y}`, `${w}`, `${h}`]);
     }
     function reportClose(address = root.dragAddress) {
@@ -162,7 +168,7 @@ Singleton {
             return;
         const s = root.screenOf(address);
         const g = IslandController.geometryFor("window");
-        Quickshell.execDetached(["hyprctl", "tacitgrip", "target", address, "close",
+        Quickshell.execDetached(["hyprctl", "universalosgrip", "target", address, "close",
                                  `${s.x + (s.width - g.w) / 2}`, `${s.y + Config.options.island.topMargin}`, `${g.w}`, `${g.h}`]);
     }
     // again once the notch has grown to say "Close <app>", so the window goes into the notch as it then is
@@ -248,7 +254,7 @@ Singleton {
                 root.forget((event.data ?? "").trim());
                 return;
             }
-            if (event.name !== "tacitgrip")
+            if (event.name !== "universalosgrip" && event.name !== "tacitgrip")
                 return;
             const f = event.data.split(",");
             switch (f[0]) {
@@ -258,11 +264,14 @@ Singleton {
                 root.dragAddress = f[1];
                 root.dragApp = root.appIdOf(f[1]);
                 root.zone = "none";
+                GlobalStates.superReleaseMightTrigger = false;
                 IslandController.foldRequested();       // a sheet opened by an earlier hover would cover the band
                 break;
             case "zone":
                 root.zone = f[2] ?? "none";
-                if (root.zone === "hide") {
+                const draggingHidden = (root.held[root.norm(f[1])] ?? "") === "hidden"
+                    || (root.toplevelAt(f[1])?.lastIpcObject?.workspace?.name === "special:universalos-hidden");
+                if (root.zone === "hide" && !draggingHidden) {
                     root.dropInto = root.dragApp;
                     root.holdDock = true;
                 } else {
@@ -339,7 +348,8 @@ Singleton {
                     IslandController.dismiss();
                 break;
             case "hover":
-                root.hint();
+                if (event.name === "tacitgrip")
+                    root.hint();
                 break;
             case "menuup":
                 root.menuReleased(f[1]);

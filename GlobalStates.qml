@@ -72,6 +72,14 @@ Singleton {
             IslandController.openRequested();
             return;
         }
+        if (name === "specialHidden") {
+            Hyprland.dispatch(`hl.dsp.workspace.toggle_special("universalos-hidden")`);
+            return;
+        }
+        if (name === "specialScratchpad") {
+            Hyprland.dispatch(`hl.dsp.workspace.toggle_special("special")`);
+            return;
+        }
         root[name] = !root[name];
     }
     

@@ -180,7 +180,7 @@ Scope {
                     surfaceColor: Appearance.liquidGlass.surfaceColor
                     prismColor: Appearance.liquidGlass.prismColor
                     prismStrength: Appearance.liquidGlass.prismStrength
-                    minCompositorAlpha: 0.05
+                    minCompositorAlpha: 0.06
                     optics: Appearance.liquidGlass.panelOptics
                     borderAlpha: Appearance.liquidGlass.panelOptics.borderAlpha
                     borderWidth: Appearance.liquidGlass.panelOptics.borderWidth
@@ -191,6 +191,7 @@ Scope {
                     compositorMonitor: menuWindow.screen?.name ?? ""
                     compositorX: (menuWindow.monitorData?.x ?? 0) + menuCard.x + menuCard.width * (1.0 - menuCard.scale) * 0.5
                     compositorY: (menuWindow.monitorData?.y ?? 0) + menuCard.y + menuCard.height * (1.0 - menuCard.scale) * 0.5
+                    compositorScale: menuCard.scale
                     opacity: menuCard.opacity
                     shadowEnabled: true
                     interactive: false

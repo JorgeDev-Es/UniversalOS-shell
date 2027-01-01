@@ -86,9 +86,11 @@ Scope {
 
         readonly property var monitorData: HyprlandData.monitors.find(m => m.name === root.screen?.name)
 
-        // Input only where something is: the panel, or the corner door.
+        // Input only where something is: the panel, or the corner door when it is active.
+        // Without the door.visible guard, the hidden door's 410x3 strip still captured clicks
+        // above ScreenCorners' top-right corner while the island owned the notification centre.
         mask: Region {
-            item: root.showing ? dock : door
+            item: root.showing ? dock : (door.visible ? door : null)
         }
 
         color: "transparent"

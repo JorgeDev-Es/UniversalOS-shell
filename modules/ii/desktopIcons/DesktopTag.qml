@@ -51,10 +51,11 @@ Item {
         surfaceColor: Appearance.liquidGlass.surfaceColor
         prismColor: Appearance.liquidGlass.prismColor
         prismStrength: Appearance.liquidGlass.prismStrength
-        minCompositorAlpha: 0.05
+        minCompositorAlpha: 0.06
         optics: Appearance.liquidGlass.pillOptics
-        borderAlpha: tag.selected ? 0.55 : Appearance.liquidGlass.pillOptics.borderAlpha
-        borderWidth: Appearance.liquidGlass.pillOptics.borderWidth
+        borderColor: tag.selected ? Qt.alpha(Tacit.accent, 0.85) : Appearance.liquidGlass.rimPrimary
+        borderAlpha: tag.selected ? 0.85 : Appearance.liquidGlass.pillOptics.borderAlpha
+        borderWidth: tag.selected ? 1.2 : Appearance.liquidGlass.pillOptics.borderWidth
         radius: tag.corner
         color: Appearance.colors.colPanelFrost
         interactive: false

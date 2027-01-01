@@ -14,14 +14,38 @@ Scope {
     readonly property Toplevel activeWindow: ToplevelManager.activeToplevel
 
     property var actionForCorner: ({
-        // Was the left sidebar, which this desktop no longer has; the launcher is the surface
-        // that took over its role. The bottom-left corner is configurable and migrates to the same.
-        [RoundCorner.CornerEnum.TopLeft]: () => GlobalStates.overviewOpen = !GlobalStates.overviewOpen,
-        [RoundCorner.CornerEnum.BottomLeft]: () => GlobalStates.toggleState(Config.options.sidebar.cornerOpen.bottomLeftAction),
-        // The top-right corner is the notification panel's own corner (the control panel lives
-        // bottom-right, see bottomRightAction); a press on the top edge there opens the centre.
-        [RoundCorner.CornerEnum.TopRight]: () => GlobalStates.notificationCenterOpen = !GlobalStates.notificationCenterOpen,
-        [RoundCorner.CornerEnum.BottomRight]: () => GlobalStates.toggleState(Config.options.sidebar.cornerOpen.bottomRightAction)
+        // Top-left opens the workspaces panel (Super+Tab); top-right opens notifications (Super+N).
+        [RoundCorner.CornerEnum.TopLeft]: screen => {
+            if (Config.options.island.enable ?? false) {
+                TopPanelManager.toggle("workspaces", screen, false);
+            } else {
+                GlobalStates.workspacesHoverOpened = false;
+                GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+            }
+        },
+        [RoundCorner.CornerEnum.BottomLeft]: () => {
+            const action = Config.options.sidebar.cornerOpen.bottomLeftAction;
+            if (action === "specialHidden" || action === "specialScratchpad") {
+                GlobalStates.overviewOpen = false;
+                TopPanelManager.close();
+            }
+            GlobalStates.toggleState(action);
+        },
+        [RoundCorner.CornerEnum.TopRight]: screen => {
+            if (IslandController.enabled) {
+                TopPanelManager.toggle("notifications", screen, false);
+            } else {
+                GlobalStates.notificationCenterOpen = !GlobalStates.notificationCenterOpen;
+            }
+        },
+        [RoundCorner.CornerEnum.BottomRight]: () => {
+            const action = Config.options.sidebar.cornerOpen.bottomRightAction;
+            if (action === "specialHidden" || action === "specialScratchpad") {
+                GlobalStates.overviewOpen = false;
+                TopPanelManager.close();
+            }
+            GlobalStates.toggleState(action);
+        }
     })
 
     component CornerPanelWindow: PanelWindow {
@@ -94,15 +118,15 @@ Scope {
                     const correctX = (cornerWidget.isRight && mouseArea.mouseX >= mouseArea.width - 2) || (cornerWidget.isLeft && mouseArea.mouseX <= 2);
                     const correctY = (cornerWidget.isTop && mouseArea.mouseY > verticalOffset || cornerWidget.isBottom && mouseArea.mouseY < mouseArea.height - verticalOffset);
                     if (correctX && correctY)
-                        screenCorners.actionForCorner[cornerPanelWindow.corner]();
+                        screenCorners.actionForCorner[cornerPanelWindow.corner](cornerPanelWindow.screen);
                 }
                 onEntered: {
                     if (cornerWidget.isBottom) return;
                     if (Config.options.sidebar.cornerOpen.clickless)
-                        screenCorners.actionForCorner[cornerPanelWindow.corner]();
+                        screenCorners.actionForCorner[cornerPanelWindow.corner](cornerPanelWindow.screen);
                 }
                 onPressed: {
-                    screenCorners.actionForCorner[cornerPanelWindow.corner]();
+                    screenCorners.actionForCorner[cornerPanelWindow.corner](cornerPanelWindow.screen);
                 }
                 onScrollDown: {
                     if (!Config.options.sidebar.cornerOpen.valueScroll)

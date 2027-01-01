@@ -288,21 +288,25 @@ Singleton {
         // invisible and the controls floated. Alpha 0.72 stays above the blur threshold (0.64).
         // With iOS 27 Liquid Glass enabled, surfaces become luminous translucent optical glass
         // (base alpha 0.66, scaled on bright wallpapers by seeThroughScale).
-        // Ultra-clear crystal Liquid Glass tint:
-        // Low interior alpha (~0.07–0.12 in Clear mode) so what's behind shines right through,
-        // while keeping >= 0.05 so Hyprland applies silky optical glass blur (ignore_alpha = 0.04).
+        // Luminous translucent Liquid Glass tint:
+        // Balances see-through optics with crisp text legibility across dense backgrounds,
+        // always >= 0.06 so Hyprland applies compositor blur when active (ignore_alpha = 0.06).
         property color colPanelFrost: (Config?.options.appearance.liquidGlass ?? true)
             ? (root.liquidGlass.isDark
                 ? (root.liquidGlass.mode === "frosted"
-                    ? Qt.rgba(0.08, 0.08, 0.09, 0.42)
+                    ? Qt.rgba(0.08, 0.08, 0.09, 0.44)
                     : (root.liquidGlass.mode === "tinted"
-                        ? Qt.rgba(m3colors.m3surfaceContainer.r, m3colors.m3surfaceContainer.g, m3colors.m3surfaceContainer.b, 0.34)
-                        : Qt.rgba(0.05, 0.05, 0.06, 0.28)))
+                        ? Qt.rgba(m3colors.m3surfaceContainer.r, m3colors.m3surfaceContainer.g, m3colors.m3surfaceContainer.b, 0.36)
+                        : (root.liquidGlass.mode === "bezel"
+                            ? Qt.rgba(0.05, 0.05, 0.06, 0.26)
+                            : Qt.rgba(0.05, 0.05, 0.06, 0.28))))
                 : (root.liquidGlass.mode === "frosted"
                     ? Qt.rgba(0.98, 0.98, 0.99, 0.62)
                     : (root.liquidGlass.mode === "tinted"
                         ? Qt.rgba(1.0, 1.0, 1.0, 0.58)
-                        : Qt.rgba(0.97, 0.97, 0.98, 0.56))))
+                        : (root.liquidGlass.mode === "bezel"
+                            ? Qt.rgba(0.97, 0.97, 0.98, 0.44)
+                            : Qt.rgba(0.97, 0.97, 0.98, 0.56)))))
             : ColorUtils.transparentize(m3colors.m3surfaceContainerHigh, 0.24 * root.seeThroughScale)
         property color colSurfaceContainerLow: ColorUtils.solveOverlayColor(m3colors.m3background, m3colors.m3surfaceContainerLow, 1 - root.contentTransparency)
         property color colSurfaceContainer: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, 1 - root.contentTransparency)
@@ -361,8 +365,8 @@ Singleton {
         property color rimPrimary: ColorUtils.transparentize("#ffffff", isDark ? 0.72 : 0.48)
         property color rimSecondary: ColorUtils.transparentize(ColorUtils.mix("#e4e4e7", m3colors.m3primary, 0.25), isDark ? 0.76 : 0.62)
         property color rimCounter: ColorUtils.transparentize(ColorUtils.mix("#d4d4d8", m3colors.m3tertiary, 0.20), isDark ? 0.80 : 0.68)
-        property color prismColor: "#f2f2f5"
-        property real prismStrength: 0.72
+        property color prismColor: palette.prismColor
+        property real prismStrength: palette.prismStrength
         property color innerGlow: ColorUtils.transparentize("#ffffff", isDark ? 0.82 : 0.56)
         property color shadow: ColorUtils.transparentize("#000000", isDark ? 0.52 : 0.78)
         property color pillFill: isDark
@@ -384,20 +388,22 @@ Singleton {
         property int controlRadius: 20
         property int capsuleRadius: 9999
 
-        // Professional optical presets for UniversalOS.LiquidGlass (Clear default, customizable).
-        // Low `frostEdge` keeps the Snell-refracted bevel razor sharp with chromatic dispersion,
-        // while `frostBlur` + `frostMix` soften the interior for crisp text legibility.
+        // Professional optical presets for UniversalOS.LiquidGlass with genuine mode separation:
+        //   "clear"   - Crystal-clear optical refraction with crisp 5-tap spectral bevel
+        //   "bezel"   - Sculpted Glisse bezel with 7-tap spectral split & diagonal edge shine
+        //   "frosted" - Smooth Vogel-spiral frosted center with sharp dispersive rim (frostEdge)
+        //   "tinted"  - Translucent brand-tinted glass with clear edge falloff
         readonly property var panelOptics: ({
-            refract: 36.0,
-            dispersion: 0.20,
-            magnify: 0.12,
-            bevel: 54.0,
-            blurCenter: mode === "clear" ? 2.2 : 2.6,
+            refract: mode === "bezel" ? 42.0 : 36.0,
+            dispersion: mode === "bezel" ? 0.22 : (mode === "frosted" ? 0.14 : (mode === "tinted" ? 0.10 : 0.20)),
+            magnify: mode === "frosted" ? 0.05 : 0.12,
+            bevel: mode === "frosted" ? 48.0 : 54.0,
+            blurCenter: mode === "clear" ? 2.2 : (mode === "bezel" ? 1.6 : (mode === "frosted" ? 2.6 : 2.0)),
             blurEdge: mode === "clear" ? 1.8 : 2.2,
-            frostBlur: mode === "clear" ? 11.0 : (mode === "frosted" ? 15.0 : 0.0),
-            frostMix: mode === "clear" ? 0.96 : 0.98,
+            frostBlur: mode === "clear" ? 11.0 : (mode === "frosted" ? 15.0 : (mode === "tinted" ? 8.0 : 5.0)),
+            frostMix: mode === "clear" ? 0.96 : (mode === "frosted" ? 0.98 : (mode === "tinted" ? 0.90 : 0.78)),
             frostEdge: 0.28,
-            frost: mode === "clear" ? (isDark ? 0.28 : 0.56) : undefined,
+            frost: mode === "clear" ? (isDark ? 0.28 : 0.56) : (mode === "bezel" ? (isDark ? 0.22 : 0.42) : undefined),
             rim: isDark ? 0.72 : 0.64,
             rimWidth: 1.0,
             fresnel: 0.036,
@@ -413,16 +419,16 @@ Singleton {
             lightAngle: -0.78
         })
         readonly property var rodOptics: ({
-            refract: 38.0,
-            dispersion: 0.22,
-            magnify: 0.14,
-            bevel: 56.0,
-            blurCenter: mode === "clear" ? 1.6 : 2.1,
+            refract: mode === "bezel" ? 42.0 : 38.0,
+            dispersion: mode === "bezel" ? 0.24 : (mode === "frosted" ? 0.14 : (mode === "tinted" ? 0.10 : 0.22)),
+            magnify: mode === "frosted" ? 0.06 : 0.14,
+            bevel: mode === "frosted" ? 48.0 : 56.0,
+            blurCenter: mode === "clear" ? 1.6 : (mode === "bezel" ? 1.2 : 2.1),
             blurEdge: mode === "clear" ? 1.6 : 2.0,
-            frostBlur: mode === "clear" ? 5.5 : (mode === "frosted" ? 10.0 : 0.0),
-            frostMix: mode === "clear" ? 0.88 : 0.94,
+            frostBlur: mode === "clear" ? 5.5 : (mode === "frosted" ? 10.0 : (mode === "tinted" ? 5.0 : 3.5)),
+            frostMix: mode === "clear" ? 0.88 : (mode === "frosted" ? 0.94 : (mode === "tinted" ? 0.82 : 0.72)),
             frostEdge: 0.18,
-            frost: mode === "clear" ? (isDark ? 0.22 : 0.48) : undefined,
+            frost: mode === "clear" ? (isDark ? 0.22 : 0.48) : (mode === "bezel" ? (isDark ? 0.16 : 0.36) : undefined),
             rim: isDark ? 0.76 : 0.68,
             rimWidth: 1.05,
             fresnel: 0.040,
@@ -439,11 +445,14 @@ Singleton {
         })
         readonly property var pillOptics: ({
             refract: 34.0,
-            dispersion: 0.20,
-            magnify: 0.12,
+            dispersion: mode === "frosted" ? 0.12 : 0.20,
+            magnify: mode === "frosted" ? 0.05 : 0.12,
             bevel: 50.0,
-            blurCenter: mode === "clear" ? 0.14 : 0.28,
+            blurCenter: mode === "clear" ? 0.14 : (mode === "frosted" ? 1.0 : 0.28),
             blurEdge: mode === "clear" ? 1.6 : 2.0,
+            frostBlur: mode === "frosted" ? 8.0 : 0.0,
+            frostMix: mode === "frosted" ? 0.85 : 0.0,
+            frostEdge: mode === "frosted" ? 0.20 : 1.0,
             frost: mode === "clear" ? (isDark ? 0.14 : 0.34) : undefined,
             rim: isDark ? 0.70 : 0.62,
             rimWidth: 0.96,
@@ -454,9 +463,9 @@ Singleton {
             inner: isDark ? 0.09 : 0.06,
             topRefl: isDark ? 0.20 : 0.14,
             shadow: isDark ? 0.18 : 0.10,
-            shadowSoft: 18.0,
-            shadowOffset: 8.0,
-            bezelShine: mode === "bezel" ? (isDark ? 0.70 : 0.60) : 0.0,
+            shadowSoft: 16.0,
+            shadowOffset: 6.0,
+            bezelShine: mode === "bezel" ? (isDark ? 0.72 : 0.62) : 0.0,
             lightAngle: -0.78
         })
         readonly property var switchOptics: ({
@@ -466,6 +475,8 @@ Singleton {
             bevel: 46.0,
             rim: 0.72,
             frostBlur: 0.0,
+            shadowSoft: 8.0,
+            shadowOffset: 3.0,
             lightAngle: -0.78
         })
         readonly property var sliderOptics: ({
@@ -475,6 +486,8 @@ Singleton {
             bevel: 44.0,
             rim: 0.70,
             frostBlur: 0.0,
+            shadowSoft: 10.0,
+            shadowOffset: 4.0,
             lightAngle: -0.78
         })
         readonly property var spring: ({

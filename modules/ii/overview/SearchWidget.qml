@@ -771,7 +771,7 @@ Item {
             anchors.fill: parent
             edge: "bottom"
             floating: Appearance.liquidGlass.enabled
-            useCompositorPlugin: Appearance.liquidGlass.enabled && root.windowVisible && root.paletteMode && peekTab.visible && peekTab.height > 1 && root.offsetScale < 0.995
+            useCompositorPlugin: Appearance.liquidGlass.enabled && root.windowVisible && root.paletteMode && peekTab.visible && peekTab.height > 1
             compositorId: "shell:dock-peek"
             compositorMonitor: root.monitorName
             compositorX: root.monitorX + (root.windowWidth - root.width) * 0.5 + peekTab.slabX
@@ -943,7 +943,7 @@ Item {
         edge: "bottom"
         floating: Appearance.liquidGlass.enabled
         optics: (root.searching || resultsList.height > 8) ? Appearance.liquidGlass.panelOptics : Appearance.liquidGlass.rodOptics
-        useCompositorPlugin: Appearance.liquidGlass.enabled && root.windowVisible && root.paletteMode && root.offsetScale < 0.995
+        useCompositorPlugin: Appearance.liquidGlass.enabled && root.windowVisible && root.paletteMode
         compositorId: "shell:dock"
         compositorMonitor: root.monitorName
         compositorX: root.monitorX + (root.windowWidth - frame.width) * 0.5
@@ -1046,19 +1046,114 @@ Item {
             cacheBuffer: 0
 
             // the chosen row's wash, under the rows. Bottom-to-top, row i sits at -(i + 1) rows.
+            // Two-edge liquid glide: the leading edge arrives ahead of the trailing edge so the
+            // glass capsule subtly elongates vertically as it flows between rows.
             Rectangle {
+                id: rowWash
                 parent: resultsList.contentItem
                 z: -1
-                visible: root.chosen >= 0 && root.chosen < root.rows.length
+                readonly property int targetChosen: (root.chosen >= 0 && root.chosen < root.rows.length) ? root.chosen : -1
+                readonly property bool active: rowWash.targetChosen >= 0
+                property bool placed: false
+                property int lastChosen: -1
+                property real edgeTop: -root.rowHeight
+                property real edgeBottom: 0
+                property real animTargetTop: -root.rowHeight
+                property real animTargetBottom: 0
+
+                function syncTarget(forceSnap) {
+                    const idx = rowWash.targetChosen;
+                    if (idx < 0)
+                        return;
+                    const newBottom = -idx * root.rowHeight;
+                    const newTop = newBottom - root.rowHeight;
+                    if (forceSnap || !rowWash.placed || !root.settled || root.rowsChanging) {
+                        rowMoveAnim.stop();
+                        rowWash.edgeTop = newTop;
+                        rowWash.edgeBottom = newBottom;
+                        rowWash.animTargetTop = newTop;
+                        rowWash.animTargetBottom = newBottom;
+                        rowWash.placed = true;
+                        rowWash.lastChosen = idx;
+                        return;
+                    }
+                    if (idx === rowWash.lastChosen) {
+                        if (rowMoveAnim.running
+                            && Math.abs(rowWash.animTargetTop - newTop) < 0.5
+                            && Math.abs(rowWash.animTargetBottom - newBottom) < 0.5)
+                            return;
+                        rowMoveAnim.stop();
+                        rowWash.edgeTop = newTop;
+                        rowWash.edgeBottom = newBottom;
+                        rowWash.animTargetTop = newTop;
+                        rowWash.animTargetBottom = newBottom;
+                        return;
+                    }
+                    const movingUp = newTop < rowWash.edgeTop;
+                    rowMoveAnim.stop();
+                    topEdgeAnim.from = rowWash.edgeTop;
+                    topEdgeAnim.to = newTop;
+                    topEdgeAnim.duration = movingUp
+                        ? Appearance.animationCurves.expressiveDefaultEffectsDuration
+                        : Appearance.animationCurves.expressiveSlowEffectsDuration;
+                    bottomEdgeAnim.from = rowWash.edgeBottom;
+                    bottomEdgeAnim.to = newBottom;
+                    bottomEdgeAnim.duration = movingUp
+                        ? Appearance.animationCurves.expressiveSlowEffectsDuration
+                        : Appearance.animationCurves.expressiveDefaultEffectsDuration;
+                    rowWash.animTargetTop = newTop;
+                    rowWash.animTargetBottom = newBottom;
+                    rowWash.lastChosen = idx;
+                    rowMoveAnim.start();
+                }
+
+                ParallelAnimation {
+                    id: rowMoveAnim
+                    NumberAnimation {
+                        id: topEdgeAnim
+                        target: rowWash
+                        property: "edgeTop"
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                    }
+                    NumberAnimation {
+                        id: bottomEdgeAnim
+                        target: rowWash
+                        property: "edgeBottom"
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                    }
+                }
+
+                visible: opacity > 0.01
+                opacity: rowWash.active ? 1 : 0
+                scale: rowWash.active ? 1.0 : 0.985
                 x: 10
                 width: resultsList.width - 20
-                y: -(Math.max(0, root.chosen) + 1) * root.rowHeight
-                height: root.rowHeight
-                radius: Appearance.liquidGlass.enabled ? height / 2 : 17
+                y: Math.min(rowWash.edgeTop, rowWash.edgeBottom)
+                height: Math.max(root.rowHeight, Math.abs(rowWash.edgeBottom - rowWash.edgeTop))
+                radius: Appearance.liquidGlass.enabled ? Math.min(root.rowHeight / 2, height / 2) : 17
                 color: Appearance.liquidGlass.enabled ? "transparent" : root.colWash
                 border.width: Appearance.liquidGlass.enabled ? 1 : 0
                 border.color: ColorUtils.transparentize(Tacit.inkMain, 0.56)
                 gradient: Appearance.liquidGlass.enabled ? glassRowGrad : null
+
+                Behavior on opacity {
+                    NumberAnimation { duration: rowWash.active ? 120 : 150; easing.type: Easing.OutCubic }
+                }
+                Behavior on scale {
+                    NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                }
+
+                onTargetChosenChanged: rowWash.syncTarget(false)
+                Component.onCompleted: rowWash.syncTarget(true)
+                onOpacityChanged: {
+                    if (rowWash.opacity <= 0.01 && !rowWash.active) {
+                        rowMoveAnim.stop();
+                        rowWash.placed = false;
+                        rowWash.lastChosen = -1;
+                    }
+                }
 
                 Gradient {
                     id: glassRowGrad
@@ -1101,13 +1196,6 @@ Item {
                         GradientStop { position: 0.0; color: "transparent" }
                         GradientStop { position: 0.5; color: ColorUtils.transparentize(Tacit.inkMain, 0.68) }
                         GradientStop { position: 1.0; color: "transparent" }
-                    }
-                }
-                // the short emphasized curve: an arrow held down hops row after row
-                Behavior on y {
-                    enabled: root.settled && !root.rowsChanging
-                    Anim {
-                        type: Anim.EmphasizedSmall
                     }
                 }
             }
@@ -1167,7 +1255,36 @@ Item {
                 height: width
                 radius: width / 2
                 readonly property bool quiet: root.searching && (root.rowChosen || root.answerChosen)
+                scale: root.dockMode && discHover.hovered ? (discMouse.pressed ? 0.95 : 1.06) : 1.0
+                Behavior on scale {
+                    Anim { type: Anim.FastSpatial }
+                }
+
+                // Soft glass halo around the search disc on hover in dock mode
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width + 6
+                    height: parent.height + 6
+                    radius: width / 2
+                    color: "transparent"
+                    border.width: 1
+                    border.color: ColorUtils.transparentize(Tacit.inkMain, 0.56)
+                    opacity: root.dockMode && discHover.hovered ? 1 : 0
+                    scale: root.dockMode && discHover.hovered ? 1.0 : 0.9
+                    Behavior on opacity {
+                        NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+                    }
+                    Behavior on scale {
+                        Anim { type: Anim.FastSpatial }
+                    }
+                }
+
+                HoverHandler {
+                    id: discHover
+                    enabled: root.dockMode
+                }
                 MouseArea {
+                    id: discMouse
                     anchors.fill: parent
                     enabled: root.dockMode
                     cursorShape: Qt.PointingHandCursor
