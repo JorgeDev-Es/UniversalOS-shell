@@ -1,5 +1,5 @@
 import QtQuick
-import qs.modules.common
+import UniversalOS.Libs
 
 // The folder as one row of marks: a mark per file, its width says what the file is, the framed one stands taller.
 Item {

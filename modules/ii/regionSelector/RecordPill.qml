@@ -1,7 +1,7 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 // A recording's pill over the area picker (RegionSelection): Cancel and Record under a drawn area, "Record <App>" on a
 // window. The way forward has the accent.

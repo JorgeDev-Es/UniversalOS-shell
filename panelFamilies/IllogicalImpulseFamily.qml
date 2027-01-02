@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 
-import qs.modules.common
+import UniversalOS.Libs
 import qs.modules.ii.background
 import qs.modules.ii.bar
 import qs.modules.ii.bluetooth
@@ -29,7 +29,6 @@ import qs.modules.ii.wallpaperSelector
 import qs.modules.ii.desktopMenu
 import qs.modules.ii.desktopIcons
 import qs.modules.ii.windowMenu
-import qs.modules.ii.files
 import qs.modules.ii.dropover
 import qs.modules.ii.frame
 
@@ -86,7 +85,6 @@ Scope {
     PanelLoader { extraCondition: Config.options.island.enable; component: Island {} }
     PanelLoader { component: Background {} }
     PanelLoader { component: EqualizerPopup {} }
-    PanelLoader { component: FilesPanel {} }
     PanelLoader { component: Lock {} }
     PanelLoader { component: Dusk {} }
     // Loaded, but no longer the surface SUPER+M reaches: MediaControls.qml hands the toggle and

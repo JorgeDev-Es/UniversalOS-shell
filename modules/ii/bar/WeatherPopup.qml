@@ -1,6 +1,7 @@
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.ii.bar

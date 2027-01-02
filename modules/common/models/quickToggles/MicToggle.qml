@@ -2,9 +2,10 @@ import QtQuick
 import Quickshell
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 QuickToggleModel {
     name: Translation.tr("Audio input")

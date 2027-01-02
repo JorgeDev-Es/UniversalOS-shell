@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Services.Polkit
 import qs
 import qs.services
+import UniversalOS.Libs.Services
 
 Singleton {
     id: root

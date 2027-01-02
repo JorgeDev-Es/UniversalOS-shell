@@ -1,6 +1,6 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 
 /**
  * Something that is shown or hidden, with the photo editor's eye instead of a switch: the open eye

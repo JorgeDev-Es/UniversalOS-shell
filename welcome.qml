@@ -1,5 +1,6 @@
 //@ pragma UseQApplication
 //@ pragma Env QS_NO_RELOAD_POPUP=1
+//@ pragma Env QML_IMPORT_PATH=/usr/lib/qt6/qml
 //@ pragma Env QT_QUICK_CONTROLS_STYLE=Basic
 //@ pragma Env QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
 
@@ -12,7 +13,9 @@ import QtQuick.Layouts
 import QtQuick.Window
 import Quickshell
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import qs.modules.common.widgets
 
 ApplicationWindow {

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import UniversalOS.Libs.Services
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland

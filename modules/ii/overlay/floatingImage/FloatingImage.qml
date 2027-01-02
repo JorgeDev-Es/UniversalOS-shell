@@ -1,8 +1,8 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Qt5Compat.GraphicalEffects
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 import qs.modules.common.utils
 import qs.modules.ii.overlay
 

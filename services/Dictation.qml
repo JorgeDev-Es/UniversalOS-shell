@@ -7,7 +7,8 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
 
 /**
  * Flow: dictation for the whole desktop, the shell's half. (Named Dictation: QtQuick already has

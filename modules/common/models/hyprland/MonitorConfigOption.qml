@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQml
+import UniversalOS.Libs.Models
 import QtQuick
 import Quickshell.Io
 import qs.services

@@ -5,9 +5,9 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Widgets
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 
 /**
  * The screen-share picker (DialogBridge kind "share.pick"), drawn over one monitor. No state of its own

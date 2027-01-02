@@ -6,10 +6,12 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import qs
 import qs.services
+import UniversalOS.Libs.Services
 import Qt5Compat.GraphicalEffects
-import qs.modules.common
-import qs.modules.common.models
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Models
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 import qs.modules.common.widgets
 import qs.modules.common.widgets.widgetCanvas
 import qs.modules.ii.background.widgets

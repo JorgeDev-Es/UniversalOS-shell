@@ -1,10 +1,11 @@
 pragma ComponentBehavior: Bound
 pragma Singleton
-import qs.modules.common
+import UniversalOS.Libs
 import qs.modules.common.utils
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 import qs.services
+import UniversalOS.Libs.Services
 import QtQuick
 import QtQuick.Controls
 import Qt.labs.synchronizer

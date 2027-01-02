@@ -2,9 +2,10 @@ pragma ComponentBehavior: Bound
 
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -61,7 +62,7 @@ Item {
 
     // Tacit's own programs carry Tacit's names and symbols; any other program shows its own icon
     readonly property var known: ({
-            "org.quickshell": { "name": "Pinax", "symbol": "folder" },
+            "universalos-files": { "name": "Files", "symbol": "folder" },
             "viewer": { "name": "Viewer", "symbol": "photo" },
             "settings": { "name": "Settings", "symbol": "tune" },
             "foot": { "name": "Terminal", "symbol": "terminal" }
@@ -136,7 +137,7 @@ Item {
     function launch(appId) {
         root.launching = appId;
         launchTimer.restart();
-        if (appId === "org.quickshell")
+        if (appId === "universalos-files")
             Files.openNew();
         else if (appId === "settings")
             SettingsApp.open("");
@@ -647,7 +648,7 @@ Item {
                 // a window of it hidden by the band: a hollow tick says it is there to come back (under the sand tick
                 // when this is the program you are in)
                 readonly property bool hasHidden: modelData.toplevels.some(t => WindowBand.heldAs(t) === "hidden")
-                readonly property bool iconOnly: ["settings", "org.quickshell", "foot", "dev.warp.Warp", "warp-terminal", "kitty"].includes(pill.appId)
+                readonly property bool iconOnly: ["settings", "universalos-files", "foot", "dev.warp.Warp", "warp-terminal", "kitty"].includes(pill.appId)
                 readonly property bool named: !pill.iconOnly && (root.tier === 0 || (root.tier === 1 && pill.open))
                 readonly property string symbol: root.known[pill.appId]?.symbol ?? ""
                 readonly property bool dragging: root.draggingId === pill.appId

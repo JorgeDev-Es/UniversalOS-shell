@@ -2,9 +2,10 @@ import QtQuick
 import Quickshell
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 // Relocated from the bar's util buttons (UtilButtons.qml wallpaper toggle) into the
 // control panel grid. Opens the wallpaper selector; modelled on ScreenSnipToggle.

@@ -6,10 +6,12 @@ import Quickshell.Io
 import Qt.labs.folderlistmodel
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import qs.modules.common.widgets
-import qs.modules.common.functions
-import qs.modules.common.models
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Models
 
 ContentPage {
     id: page

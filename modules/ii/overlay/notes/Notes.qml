@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
 import qs.modules.ii.overlay
 
 StyledOverlayWidget {

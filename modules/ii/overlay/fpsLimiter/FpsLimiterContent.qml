@@ -1,13 +1,14 @@
 import qs.services
+import UniversalOS.Libs.Services
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
-import qs.modules.tacit.overlay
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Tacit.Overlay
 import qs.modules.ii.overlay
 
 OverlayBackground {

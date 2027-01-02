@@ -5,8 +5,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 
 Singleton {
     id: root

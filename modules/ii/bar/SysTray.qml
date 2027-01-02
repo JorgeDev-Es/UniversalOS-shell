@@ -4,8 +4,8 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 
 Item {
     id: root

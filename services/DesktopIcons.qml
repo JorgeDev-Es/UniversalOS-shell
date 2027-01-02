@@ -5,8 +5,9 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 
 /**
  * The files of the person's Desktop folder, shown on the desktop as tags (modules/ii/desktopIcons).

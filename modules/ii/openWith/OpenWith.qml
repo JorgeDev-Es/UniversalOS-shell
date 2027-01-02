@@ -5,7 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
 
 /**
  * Window for "Open with". tacit-portal's AppChooser asks the bridge for kind "open.choose" (params in

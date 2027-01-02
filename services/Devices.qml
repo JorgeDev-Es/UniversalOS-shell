@@ -4,7 +4,8 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
 
 /**
  * Removable disks as the desktop sees them: a stick, a card, a phone's storage, a mounted

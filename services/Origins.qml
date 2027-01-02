@@ -4,8 +4,9 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 
 /**
  * Where a file came from. The desktop sees what a file manager never does: the page a

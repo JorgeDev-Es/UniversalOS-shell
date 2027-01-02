@@ -7,9 +7,10 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 import UniversalOS.LiquidGlass 1.0
 
 /**

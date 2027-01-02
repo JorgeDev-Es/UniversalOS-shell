@@ -1,5 +1,5 @@
 import QtQuick
-import qs.modules.common
+import UniversalOS.Libs
 import "Info.js" as Info
 
 // Play, time and the seek line, for video (one row) and audio (the wave, then a row under it).

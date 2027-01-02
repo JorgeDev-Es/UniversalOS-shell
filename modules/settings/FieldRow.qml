@@ -1,7 +1,7 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 /**
  * A setting that is a piece of text: a folder, a city, a key. It commits when you press Enter or

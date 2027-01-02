@@ -1,5 +1,5 @@
 import QtQuick
-import qs.modules.common
+import UniversalOS.Libs
 
 // The whole document down the right edge: matches as ticks, the part on screen as a bracket.
 Item {

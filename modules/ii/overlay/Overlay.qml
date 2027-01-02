@@ -1,6 +1,6 @@
 import qs
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import qs.services
 import QtQuick
 import QtQuick.Controls

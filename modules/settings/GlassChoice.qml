@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Effects
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 /**
  * One look of the see-through setting as a picture: a small window over the real wallpaper at that

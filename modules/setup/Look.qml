@@ -1,7 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
-import qs.modules.common
+import UniversalOS.Libs
 
 // Setup's look: the inks the setup reviews settled on (further apart than the apps' on this black sky),
 // the horizon's light for actions, and one unit that scales the 1920 x 1080 design to any screen.

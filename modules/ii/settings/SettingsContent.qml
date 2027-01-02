@@ -6,10 +6,11 @@ import Quickshell.Io
 import Qt5Compat.GraphicalEffects
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
 import qs.modules.ii.settings.pages
-import qs.modules.common.widgets
-import qs.modules.common.functions as CF
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions as CF
 
 Item {
     id: root

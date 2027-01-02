@@ -5,10 +5,11 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 
-import qs.modules.common
+import UniversalOS.Libs
 import qs.modules.common.utils
-import qs.modules.common.widgets
+import UniversalOS.Libs.Widgets
 import qs.services
+import UniversalOS.Libs.Services
 
 PanelWindow {
     id: root

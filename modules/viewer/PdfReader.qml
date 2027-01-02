@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Pdf
 import QtQuick.Shapes
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.tacit
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Tacit
 
 // The reading view: the pages in one column on the window ground. Search, selection and links are
 // QtQuick.Pdf's (PDFium); a file PDFium refused arrives as poppler's page pngs in `images`, readable

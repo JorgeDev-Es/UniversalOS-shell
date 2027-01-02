@@ -5,9 +5,9 @@ import Quickshell
 import Quickshell.Widgets
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 
 /**
  * Screen recording in the sheet (IslandController's screen recording; mock ~/dev/tacit-site/mocks/record/).

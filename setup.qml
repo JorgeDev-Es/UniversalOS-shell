@@ -1,6 +1,7 @@
 //@ pragma UseQApplication
 //@ pragma AppId tacit-setup
 //@ pragma Env QS_NO_RELOAD_POPUP=1
+//@ pragma Env QML_IMPORT_PATH=/usr/lib/qt6/qml
 //@ pragma Env QT_QUICK_CONTROLS_STYLE=Basic
 
 // Tacit's setup: from the USB stick to the first desktop. Design: ~/Pictures/Martida/tacit-setup-mocks-2026-10-08
@@ -20,9 +21,10 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import qs.services
+import UniversalOS.Libs.Services
 import qs.modules.setup
 
 ApplicationWindow {

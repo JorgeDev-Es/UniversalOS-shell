@@ -1,7 +1,7 @@
 pragma Singleton
 
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
 import Quickshell
 import Quickshell.Services.UPower
 import QtQuick

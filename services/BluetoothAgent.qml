@@ -5,7 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs
-import qs.modules.common
+import UniversalOS.Libs
 
 /**
  * The shell's half of the Bluetooth pairing agent. ~/.local/bin/quiet-btagent holds

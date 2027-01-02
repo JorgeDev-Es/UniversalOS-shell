@@ -1,4 +1,5 @@
 import qs.services
+import UniversalOS.Libs.Services
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland

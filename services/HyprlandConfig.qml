@@ -1,11 +1,12 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 import QtQuick
+import UniversalOS.Libs.Services
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 
 Singleton {
     id: root

@@ -1,8 +1,8 @@
 import QtQuick
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 
 /**
  * Fills its box the way PreserveAspectCrop does, but with the part of the picture the person chose

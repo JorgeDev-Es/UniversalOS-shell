@@ -5,9 +5,9 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 import QtQuick.Pdf
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 import "Info.js" as Info
 
 // The viewer's surface. One motion carries everything:

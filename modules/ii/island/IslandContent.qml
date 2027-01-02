@@ -6,7 +6,8 @@ import Quickshell.Hyprland
 import Quickshell.Widgets
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import qs.modules.common.widgets
 import qs.modules.ii.sidebarRight
 import qs.modules.ii.overview

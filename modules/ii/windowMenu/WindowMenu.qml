@@ -5,9 +5,10 @@ import Quickshell
 import Quickshell.Wayland
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 import UniversalOS.LiquidGlass 1.0
 
 // The menu a right click on a window's top edge opens (WindowBand.menu, asked for by tacit-frame): the screen in small,

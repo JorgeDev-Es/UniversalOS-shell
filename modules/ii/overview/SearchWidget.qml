@@ -7,10 +7,11 @@ import Quickshell.Widgets
 
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.models
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Models
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 
 /**
  * The palette, docked into the bottom edge (2026-10-01 design, the dock-search motion study).

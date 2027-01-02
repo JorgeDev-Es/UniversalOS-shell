@@ -1,8 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import qs.modules.common.functions
+import UniversalOS.Libs.Models
+import UniversalOS.Libs.Functions
 import qs.modules.common.utils
 import qs.services
+import UniversalOS.Libs.Services
 import ".."
 
 GCloudApi {

@@ -4,9 +4,9 @@ import Quickshell
 import Quickshell.Services.UPower
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 
 Item {
     id: root

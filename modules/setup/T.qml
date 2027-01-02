@@ -1,5 +1,5 @@
 import QtQuick
-import qs.modules.common.widgets
+import UniversalOS.Libs.Widgets
 
 StyledText {
     color: Look.main

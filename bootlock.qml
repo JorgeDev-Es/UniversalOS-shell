@@ -1,5 +1,7 @@
+//@ pragma Env QML_IMPORT_PATH=/usr/lib/qt6/qml
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 import qs.modules.common.functions
 import qs.modules.common.panels.lock
 import qs.modules.ii.lock

@@ -4,8 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 
 /**
  * System theming: icon/GTK/cursor themes + matugen app templates.

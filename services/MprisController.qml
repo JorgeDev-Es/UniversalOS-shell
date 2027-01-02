@@ -5,11 +5,12 @@ pragma ComponentBehavior: Bound
 // It does not have a license, but the author is okay with redistribution.
 
 import QtQml.Models
+import UniversalOS.Libs.Services
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
-import qs.modules.common
+import UniversalOS.Libs
 
 /**
  * A service that provides easy access to the active Mpris player.

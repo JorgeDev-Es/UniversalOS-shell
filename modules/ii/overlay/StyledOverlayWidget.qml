@@ -3,11 +3,11 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import qs.modules.common.widgets.widgetCanvas
-import qs.modules.tacit.card
-import qs.modules.tacit.overlay
+import UniversalOS.Libs.Tacit.Card
+import UniversalOS.Libs.Tacit.Overlay
 
 /*
  * To make an overlay widget:

@@ -1,6 +1,6 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 
 // Viewer text: one of the four ink levels, never an opacity on text.
 StyledText {

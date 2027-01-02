@@ -4,7 +4,8 @@ import QtQuick
 import Quickshell
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import qs.modules.common.widgets
 import qs.modules.ii.island.states
 

@@ -1,9 +1,11 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import UniversalOS.Libs.Models
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.services
-import qs.modules.common as C
+import UniversalOS.Libs.Services
+import UniversalOS.Libs as C
 
 NestableObject {
     id: root

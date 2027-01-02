@@ -2,9 +2,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 
 // After a reload the notch says "T A C I T  updated" (IslandController.afterReload,
 // IslandHeader.qml). This popup is drawn only when that cannot happen: after a FAILED reload, which

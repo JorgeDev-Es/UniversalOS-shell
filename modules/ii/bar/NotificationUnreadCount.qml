@@ -1,7 +1,7 @@
 import QtQuick
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 
 MaterialSymbol {
     id: root

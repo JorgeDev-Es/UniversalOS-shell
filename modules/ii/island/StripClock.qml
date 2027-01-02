@@ -1,6 +1,6 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import qs.services
 
 // The notch's time: tabular figures in a box sized from the widest time its format shows (IslandController.clockSample),

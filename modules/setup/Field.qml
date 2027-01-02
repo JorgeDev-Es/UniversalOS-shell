@@ -1,6 +1,6 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 
 // A field: a soft neutral well, no outline (owner: outlines and focus lines "look bad"; a warm tint read as a forced
 // brown on the dark sky). The label sits inside

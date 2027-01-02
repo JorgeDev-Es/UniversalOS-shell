@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.services
+import UniversalOS.Libs.Services
 
 /**
  * What you are doing now, read once and shared: the focused window's app, its title

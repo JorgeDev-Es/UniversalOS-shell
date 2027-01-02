@@ -3,8 +3,8 @@ import QtQuick.Pdf
 import QtQuick.Shapes
 import QtMultimedia
 import Qt5Compat.GraphicalEffects
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import "Info.js" as Info
 
 // One file of the folder. The viewer lays it out in the roll (where, how big) and, as it settles,

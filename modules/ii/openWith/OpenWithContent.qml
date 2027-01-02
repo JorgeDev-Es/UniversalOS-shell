@@ -3,9 +3,9 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 
 /**
  * The "Open with" menu (DialogBridge kind "open.choose"): a dark slab on the window ground with a hairline, centred
@@ -39,7 +39,7 @@ Item {
 
     readonly property var glyphs: ({
         "tacit-viewer": "description",
-        "quiet-files": "folder", "foot": "terminal"
+        "universalos-files": "folder", "foot": "terminal"
     })
 
     // A symbol for Tacit's own apps and for terminals (by id, name or icon); other apps keep their own icon.

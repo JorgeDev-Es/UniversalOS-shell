@@ -1,6 +1,7 @@
 pragma Singleton
 
 import qs.services
+import UniversalOS.Libs.Services
 import Quickshell
 
 /**
@@ -20,7 +21,7 @@ Singleton {
         return pairs.map(pair => ({ "mods": [], "key": pair[0], "comment": `${app} · ${pair[1]}` }));
     }
 
-    readonly property var pinax: root.table("Files", [
+    readonly property var files: root.table("Files", [
         ["Enter", Translation.tr("Open")],
         ["Backspace", Translation.tr("Up one folder")],
         ["Alt+Left", Translation.tr("Back")],
@@ -51,5 +52,5 @@ Singleton {
         ["Esc", Translation.tr("Clear the filter, then the selection")]
     ])
 
-    readonly property var binds: root.pinax
+    readonly property var binds: root.files
 }

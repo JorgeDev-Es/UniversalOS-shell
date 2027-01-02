@@ -1,6 +1,6 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 
 // Words in the notch's strip: condensed 15; the point at weight 560 in the main ink, the rest at 450 in meta.
 StyledText {

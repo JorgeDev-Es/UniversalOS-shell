@@ -4,9 +4,9 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 
 /**
  * The wallpaper selector (CTRL+SUPER+T): a strip docked into the bottom edge, and behind it the

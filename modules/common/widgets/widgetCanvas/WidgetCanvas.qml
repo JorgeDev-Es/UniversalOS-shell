@@ -1,5 +1,5 @@
 import QtQuick
-import qs.modules.common
+import UniversalOS.Libs
 
 MouseArea {
     id: root

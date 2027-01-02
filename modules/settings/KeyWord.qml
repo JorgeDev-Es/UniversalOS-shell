@@ -1,7 +1,7 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 /**
  * An action as words, in a list of them under a row ("Change the keys"): 40 high, the secondary ink, a wash on hover,

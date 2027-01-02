@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
 
 /**
  * Window for the screen-share picker. tacit-share-picker (xdph's custom_picker_binary) asks the bridge for

@@ -6,7 +6,7 @@
 -- Apps
 -- PULL REQUESTS ADDING MORE WILL NOT BE ACCEPTED, CONFIG FOR YOURSELF
 terminal = "$TACIT_HYPR/hyprland/scripts/launch_first_available.sh 'foot' 'alacritty' 'wezterm' 'konsole' 'kgx' 'uxterm' 'xterm'"
-fileManager = "files-open"   -- the desktop's own Files (modules/ii/files)
+fileManager = "universalos-files"   -- UniversalOS Files (universalos-files)
 -- (sweep D3) the browser links open in (xdg-settings, set in Settings > Apps), not end-4's list
 browser = "gtk-launch \"$(xdg-settings get default-web-browser)\""
 codeEditor = "$TACIT_HYPR/hyprland/scripts/launch_first_available.sh 'code' 'codium' 'zed' 'foot nvim'"

@@ -3,10 +3,10 @@ import QtQuick
 import Quickshell
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
-import qs.modules.tacit.overlay
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Tacit.Overlay
 
 // The notch grown into the overlay's toolbar (modules/ii/island/IslandContent.qml): docked into the
 // top edge, radius 14 closed and 24 open, cove 6, the ground of the overlay's windows (surfaceContainer

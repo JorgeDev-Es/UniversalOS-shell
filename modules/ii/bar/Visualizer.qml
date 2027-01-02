@@ -4,8 +4,8 @@ import Quickshell.Io
 import Quickshell.Services.Mpris
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 
 Item {
     id: root

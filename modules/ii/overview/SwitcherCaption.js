@@ -4,7 +4,7 @@
 // (PaletteDock.known); a window title that is only the app's generic one ("Files", "Browser") gives way to
 // that name, and a title that already says the name is not followed by it again.
 const tacitNames = {
-    "org.quickshell": "Pinax",
+    "universalos-files": "Files",
     "viewer": "Viewer",
     "settings": "Settings",
     "foot": "Terminal"

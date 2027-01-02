@@ -1,6 +1,6 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 
 // Numbers in the notch's strip: the time's own face and size, tabular, so they do not shift as they change.
 StyledText {

@@ -2,8 +2,8 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 
 /**
  * The one way the shell opens Settings, which runs as its own process (tacit-settings.qml). Every

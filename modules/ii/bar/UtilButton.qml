@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.models
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Models
+import UniversalOS.Libs.Functions
 
 Item {
     id: root

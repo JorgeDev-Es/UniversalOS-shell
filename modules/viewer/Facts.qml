@@ -1,7 +1,7 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 // The facts as the approved mock lays them out: a quiet label, the value, a quieter line under it, a
 // clear gap between them; the words and labels are plain, as everywhere in Tacit. What is technical (lens, settings, the real file name,

@@ -1,6 +1,6 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 
 // A level in the strip: a thin track in the main ink, filled to the value.
 Rectangle {

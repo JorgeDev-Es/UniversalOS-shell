@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 /**
  * What else can be done to one row, behind a ⋯. These were buttons on every row, so a list of

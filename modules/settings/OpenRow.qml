@@ -1,6 +1,6 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 
 /**
  * A row that opens a section of its page as a page of its own (Accounts' agents, Desktop's dock): its

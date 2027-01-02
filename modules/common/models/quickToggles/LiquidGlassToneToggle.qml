@@ -1,6 +1,7 @@
 import QtQuick
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
 
 QuickToggleModel {
     name: Translation.tr("Liquid Glass")

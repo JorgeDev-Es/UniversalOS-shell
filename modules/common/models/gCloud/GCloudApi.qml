@@ -1,10 +1,12 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import UniversalOS.Libs.Models
 import Quickshell
-import qs.modules.common.functions
+import UniversalOS.Libs.Functions
 import qs.modules.common.utils
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
 import ".."
 
 NestableObject {

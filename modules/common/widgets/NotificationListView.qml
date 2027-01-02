@@ -1,8 +1,9 @@
 pragma ComponentBehavior: Bound
 
-import qs.modules.common
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import qs.modules.common.widgets
-import qs.modules.tacit
+import UniversalOS.Libs.Tacit
 import qs.services
 import QtQuick
 import Quickshell

@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 /**
  * The switch Settings uses, only for a real on/off: on is a sand track with the dark knob (sand's

@@ -4,8 +4,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 
 // The window band (tacit-frame, Tacit's Hyprland plugin) in the shell: what a gesture did, said in the notch with the
 // way back (Reopen, Show, Undo); the hint, until each gesture has been used once; the menu a right click on a
@@ -205,7 +205,7 @@ Singleton {
     }
 
     // the names the dock gives Tacit's own programs (PaletteDock.known), so the notch and the dock say the same
-    readonly property var known: ({ "org.quickshell": "Pinax", "viewer": "Viewer", "settings": "Settings",
+    readonly property var known: ({ "universalos-files": "Files", "viewer": "Viewer", "settings": "Settings",
                                     "foot": "Terminal" })
     function nameFor(cls) {
         if (root.known[cls])

@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
-import qs.modules.common
+import UniversalOS.Libs
 import qs.services
 
 /**

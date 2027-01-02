@@ -1,5 +1,6 @@
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 import Qt5Compat.GraphicalEffects
 import QtQuick
 import Quickshell

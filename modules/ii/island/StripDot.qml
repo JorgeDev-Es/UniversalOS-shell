@@ -1,5 +1,5 @@
 import QtQuick
-import qs.modules.common
+import UniversalOS.Libs
 
 // A mark beside a name: meta, or sand for an agent at work (the one meaning light has in the notch).
 Rectangle {

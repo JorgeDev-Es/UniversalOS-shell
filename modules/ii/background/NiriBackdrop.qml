@@ -2,8 +2,8 @@ pragma ComponentBehavior: Bound
 
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions as CF
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions as CF
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import Quickshell

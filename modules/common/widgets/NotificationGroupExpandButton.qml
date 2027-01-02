@@ -1,6 +1,7 @@
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 import QtQuick
 import QtQuick.Layouts
 

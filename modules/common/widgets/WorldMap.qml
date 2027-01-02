@@ -1,6 +1,7 @@
 import QtQuick
+import UniversalOS.Libs.Widgets
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
 import "WorldMapDots.js" as WorldMapDots
 import "WorldCities.js" as WorldCities
 

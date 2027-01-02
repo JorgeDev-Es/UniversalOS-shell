@@ -1,7 +1,9 @@
 import qs
-import qs.modules.common
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs
 import qs.services
-import qs.modules.common.functions
+import UniversalOS.Libs.Services
+import UniversalOS.Libs.Functions
 import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects

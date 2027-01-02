@@ -6,12 +6,13 @@ import Qt5Compat.GraphicalEffects
 import Quickshell
 
 import qs
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 import qs.modules.common.models.gCloud
 import qs.modules.common.utils
-import qs.modules.common.widgets
+import UniversalOS.Libs.Widgets
 import qs.services
+import UniversalOS.Libs.Services
 
 Item {
     id: root

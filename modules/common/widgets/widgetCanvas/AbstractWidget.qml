@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import qs.modules.common
+import UniversalOS.Libs
 
 /*
  * Widget to be placed on a WidgetCanvas

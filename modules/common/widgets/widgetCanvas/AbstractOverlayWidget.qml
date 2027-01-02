@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import qs.modules.common
+import UniversalOS.Libs
 
 /*
  * Abstract widgets for an overlay. Doesn't contain any visuals.

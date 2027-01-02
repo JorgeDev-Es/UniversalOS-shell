@@ -1,7 +1,7 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 /**
  * Two to four choices as words, as Praxis's panel tabs: the chosen one in full ink and weight with a

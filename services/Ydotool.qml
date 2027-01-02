@@ -1,6 +1,6 @@
 pragma Singleton
 
-import qs.modules.common
+import UniversalOS.Libs
 import Quickshell
 
 Singleton {

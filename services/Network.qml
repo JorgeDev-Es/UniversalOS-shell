@@ -4,10 +4,11 @@ pragma ComponentBehavior: Bound
 // Took many bits from https://github.com/caelestia-dots/shell (GPLv3)
 
 import Quickshell
+import UniversalOS.Libs.Services
 import Quickshell.Io
 import QtQuick
 import qs
-import qs.modules.common
+import UniversalOS.Libs
 import qs.services.network
 
 /**

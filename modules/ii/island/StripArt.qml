@@ -1,7 +1,7 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 
 // A real thing, small, one treatment: rounded, a hairline so dark art keeps its edge, a veil that tames a bright page
 // (a PDF's first page 30 %, a screenshot 15 %, album art none); a screenshot shows whole at 32 x 20.

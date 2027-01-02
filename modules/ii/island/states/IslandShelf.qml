@@ -5,9 +5,10 @@ import QtQuick.Shapes
 import Qt5Compat.GraphicalEffects
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs.Functions
 import qs.modules.ii.island
 
 /**

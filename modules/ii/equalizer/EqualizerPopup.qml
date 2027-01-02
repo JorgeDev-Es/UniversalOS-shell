@@ -1,10 +1,11 @@
 pragma ComponentBehavior: Bound
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.models
+import UniversalOS.Libs
+import UniversalOS.Libs.Models
+import UniversalOS.Libs.Widgets
 import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs.Functions
 import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Effects

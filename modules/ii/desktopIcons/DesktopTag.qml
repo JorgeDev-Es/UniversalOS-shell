@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Effects
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import UniversalOS.Kit as K
 import UniversalOS.LiquidGlass 1.0
 

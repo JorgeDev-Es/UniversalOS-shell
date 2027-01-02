@@ -3,7 +3,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
 
 /**
  * What a screen corner can open, once. Read by the shell (GlobalStates.toggleState validates a

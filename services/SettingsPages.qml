@@ -1,6 +1,7 @@
 pragma Singleton
 
 import qs.services
+import UniversalOS.Libs.Services
 import Quickshell
 
 /**

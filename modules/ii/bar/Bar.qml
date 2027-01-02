@@ -7,8 +7,9 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 
 Scope {
     id: bar

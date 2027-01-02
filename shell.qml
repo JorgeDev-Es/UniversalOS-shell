@@ -7,7 +7,8 @@
 //@ pragma Env QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
 // Remove two slashes below and adjust the value to change the UI scale
 ////@ pragma Env QT_SCALE_FACTOR=1
-import "modules/common"
+import UniversalOS.Libs
+import UniversalOS.Libs.Services
 import "services"
 import "panelFamilies"
 import QtQuick
@@ -53,6 +54,7 @@ ShellRoot {
         // the desktop is the one Tacit program that says config.json cannot be read (Config.reportsProblems)
         Config.reportsProblems = true;
         Battery.suspends = true; // the desktop alone suspends on a low battery; the lock and apps load Battery too
+        Directories.cleanupShellRuntime();
         MaterialThemeLoader.reapplyTheme();
         Hyprsunset.load();
         FirstRunExperience.load();

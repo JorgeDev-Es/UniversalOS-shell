@@ -4,15 +4,17 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets   // DropShelf
 import qs.modules.common.widgets   // DropShelf
 
 /**
  * The one object every surface shows: a file (or folder) as the desktop knows it. Given a
  * path, `describe` says what it is (kind, glyph), what to call it (its origin title over its
  * file name), and what is true of it (origin, age); `actions` lists what can be done with it
- * here, in the same order everywhere: open, show in Files, send to the phone, park on the shelf,
+ * here, in the same order everywhere: open, show in Files, park on the shelf,
  * copy the path, forget where it came from. The notch's rows, a
  * notification's file, a palette result and a Files row all ask this, so a download is the
  * same thing with the same actions wherever you meet it.
@@ -74,11 +76,6 @@ Singleton {
             "at": origin?.at ?? 0
         };
     }
-
-    // The phone, when one is connected and reachable (services/PhoneLink.qml), by name.
-    readonly property string phoneId: PhoneLink.phoneId
-    readonly property string phoneName: PhoneLink.phoneName
-    readonly property bool phoneReachable: PhoneLink.phoneReachable
 
     // [{ id, label, glyph, run }]
     function actions(path) {
@@ -155,9 +152,6 @@ Singleton {
     }
     function reveal(path) {
         Files.reveal(path);
-    }
-    function toPhone(path) {
-        PhoneLink.send([path]);
     }
     function copyPath(path) {
         Quickshell.execDetached(["bash", "-c", `printf '%s' '${StringUtils.shellSingleQuoteEscape(path)}' | wl-copy`]);

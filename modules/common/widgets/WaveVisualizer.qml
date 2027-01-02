@@ -1,5 +1,6 @@
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Effects

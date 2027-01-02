@@ -1,7 +1,7 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 // One quiet control of the title row: a Tacit glyph in secondary ink on the row wash (hover 0.90, pressed
 // 0.78, as everywhere), 32 px to hit, a plain-words tooltip. `on` is a toggle that is switched on (filled glyph).

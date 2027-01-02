@@ -1,6 +1,6 @@
 pragma Singleton
 
-import qs.modules.common
+import UniversalOS.Libs
 import QtQuick
 import Quickshell
 import Quickshell.Wayland

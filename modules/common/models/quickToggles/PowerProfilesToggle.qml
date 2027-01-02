@@ -2,9 +2,10 @@ import QtQuick
 import Quickshell
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 // The power mode in use now (services/PowerMode.qml): a press steps the one for the charger or the battery, whichever
 // is in use, and Settings > Power and battery keeps both. It asked power-profiles-daemon before, which Tacit does not

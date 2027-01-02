@@ -7,7 +7,8 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
 
 /**
  * Global application menu service (macOS / KDE Plasma style).

@@ -1,8 +1,9 @@
 import qs
 import qs.services
+import UniversalOS.Libs.Services
 import qs.services.network
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

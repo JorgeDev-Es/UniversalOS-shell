@@ -1,6 +1,6 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 
 /** The key combinations of a shortcut, "or" between them; "No shortcut" when it has none. */
 Row {

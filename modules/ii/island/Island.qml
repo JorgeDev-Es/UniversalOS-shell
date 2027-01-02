@@ -5,7 +5,8 @@ import Quickshell
 import Quickshell.Wayland
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
 
 /**
  * Unified morphing top bar per screen + left Global Menu dropdown.

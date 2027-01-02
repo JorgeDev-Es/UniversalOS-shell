@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import qs.modules.common
-import qs.modules.tacit.card
-import qs.modules.tacit.overlay
+import UniversalOS.Libs
+import UniversalOS.Libs.Tacit.Card
+import UniversalOS.Libs.Tacit.Overlay
 
 // The desktop widgets' card: Super+G's card (TacitCard) with the widget's rows as its body and a
 // close button that switches the widget off, as its Settings switch does.

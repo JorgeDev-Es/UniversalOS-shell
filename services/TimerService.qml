@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
 
 import Quickshell
 import Quickshell.Io

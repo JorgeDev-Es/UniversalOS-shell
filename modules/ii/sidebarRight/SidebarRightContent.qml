@@ -2,11 +2,13 @@ pragma ComponentBehavior: Bound
 
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 import qs.modules.common.functions
 import qs.modules.common.models.quickToggles
-import qs.modules.tacit
+import UniversalOS.Libs.Tacit
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

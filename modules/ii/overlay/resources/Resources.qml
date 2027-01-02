@@ -6,10 +6,11 @@ import Quickshell
 import Qt5Compat.GraphicalEffects
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
-import qs.modules.tacit.overlay
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Tacit.Overlay
 import qs.modules.ii.overlay
 
 StyledOverlayWidget {

@@ -6,8 +6,8 @@ import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Io
 import qs
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 
 Singleton {
     id: root

@@ -1,5 +1,5 @@
 import QtQuick
-import qs.modules.common.widgets
+import UniversalOS.Libs.Widgets
 
 // The way forward: a ring of the horizon's light. Focus and hover lift it with a faint neutral fill; the ring stays as it is.
 Item {

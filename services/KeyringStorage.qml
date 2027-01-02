@@ -2,8 +2,9 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import qs
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 import Quickshell;
 import Quickshell.Io;
 import QtQuick;

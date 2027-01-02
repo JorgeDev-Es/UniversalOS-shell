@@ -1,6 +1,6 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 
 // The document as a row of small pages, the open one filled; under each the matches stand as amber bars.
 Item {

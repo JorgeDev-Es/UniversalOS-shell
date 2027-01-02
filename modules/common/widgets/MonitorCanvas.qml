@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
 import qs.modules.common.widgets
 
 Item {

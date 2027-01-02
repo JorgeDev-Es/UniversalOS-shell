@@ -1,6 +1,6 @@
 import QtQuick
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 
 // A way out in the strip: drawn 24 tall, its target the strip's full height and a little either side. The way forward
 // has the one ring; the other way out is quiet. No glyphs.

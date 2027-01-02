@@ -1,4 +1,4 @@
-import qs.modules.common
+import UniversalOS.Libs
 import QtQuick
 import QtQuick.Shapes
 

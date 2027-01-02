@@ -1,5 +1,5 @@
 import QtQuick
-import qs.modules.common.widgets
+import UniversalOS.Libs.Widgets
 
 /** A setting that is on or off. The row itself is the target, so the whole line is clickable. */
 SettingRow {

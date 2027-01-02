@@ -4,8 +4,9 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 
 /**
  * What is happening right now, as one list: a browser download growing in ~/Downloads

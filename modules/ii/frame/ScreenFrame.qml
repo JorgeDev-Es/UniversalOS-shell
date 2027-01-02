@@ -3,9 +3,9 @@ import Quickshell
 import Quickshell.Wayland
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
 
 Scope {
     id: root

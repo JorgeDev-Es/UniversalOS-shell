@@ -1,6 +1,6 @@
 import QtQuick
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
 import UniversalOS.Kit as K
 
 /**

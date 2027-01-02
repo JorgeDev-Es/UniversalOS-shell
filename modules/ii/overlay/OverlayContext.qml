@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 import Quickshell
 import qs.services
+import UniversalOS.Libs.Services
 
 Singleton {
     id: root

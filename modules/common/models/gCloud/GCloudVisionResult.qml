@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import UniversalOS.Libs.Models
 import ".."
 
 NestableObject {

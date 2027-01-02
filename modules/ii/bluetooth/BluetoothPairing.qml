@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import qs
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs
 import QtQuick
 import Quickshell
 import Quickshell.Wayland

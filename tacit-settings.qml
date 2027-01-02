@@ -1,6 +1,7 @@
 //@ pragma UseQApplication
 //@ pragma AppId settings
 //@ pragma Env QS_NO_RELOAD_POPUP=1
+//@ pragma Env QML_IMPORT_PATH=/usr/lib/qt6/qml
 //@ pragma Env QT_QUICK_CONTROLS_STYLE=Basic
 //@ pragma Env QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
 
@@ -22,10 +23,11 @@ import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell.Services.UPower
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
-import qs.modules.common.widgets
-import qs.modules.tacit
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Tacit
 import "modules/settings"
 
 ApplicationWindow {

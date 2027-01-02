@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Qt5Compat.GraphicalEffects
-import qs.modules.common
+import UniversalOS.Libs
 import "modules/viewer"
 
 // Off-screen stills of the viewer on the desktop wallpaper, for the friendly pass. The same file renders the

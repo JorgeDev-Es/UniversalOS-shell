@@ -1,7 +1,8 @@
 import qs
-import qs.modules.common
-import qs.modules.common.models
-import qs.modules.common.functions
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Models
+import UniversalOS.Libs.Functions
 import QtQuick
 import Qt.labs.folderlistmodel
 import Quickshell

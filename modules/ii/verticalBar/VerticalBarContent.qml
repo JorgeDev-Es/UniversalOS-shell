@@ -6,9 +6,9 @@ import Quickshell.Services.UPower
 import Quickshell.Services.SystemTray
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import UniversalOS.Libs
+import UniversalOS.Libs.Widgets
+import UniversalOS.Libs.Functions
 import qs.modules.ii.bar as Bar
 
 Item {

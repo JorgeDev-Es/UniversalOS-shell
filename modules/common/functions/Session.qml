@@ -2,7 +2,8 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import qs.services
-import qs.modules.common
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
 
 Singleton {
     id: root

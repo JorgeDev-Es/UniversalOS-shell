@@ -2,11 +2,12 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import Quickshell
+import UniversalOS.Libs.Services
 import Quickshell.Io
 import QtQuick
 import QtPositioning
 
-import qs.modules.common
+import UniversalOS.Libs
 
 Singleton {
     id: root

@@ -2,9 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.services
-import qs.modules.common
-import qs.modules.common.models
-import qs.modules.common.widgets
+import UniversalOS.Libs
+import UniversalOS.Libs.Models
+import UniversalOS.Libs.Widgets
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland

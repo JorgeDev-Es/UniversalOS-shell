@@ -1,8 +1,9 @@
 pragma Singleton
 
 import qs.services
-import qs.modules.common
-import qs.modules.common.functions
+import UniversalOS.Libs.Services
+import UniversalOS.Libs
+import UniversalOS.Libs.Functions
 import QtQuick
 import Qt.labs.folderlistmodel
 import Quickshell
