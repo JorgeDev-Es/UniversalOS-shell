@@ -137,9 +137,5 @@ hl.layer_rule({ match = { namespace = "quickshell:osk" }, order = -1})
 hl.layer_rule({ match = { namespace = "quickshell:wallpaperSelector" }, animation = "slide top"})
 
 
--- Files (the shell's own file window): the compositor clips at the panel's own radius, so
--- the blur ends where the frost ends, and draws no border around it.
-hl.window_rule({match = {class = "^(org\\.quickshell)$", title = "^(Files)$" }, rounding = 20})
-hl.window_rule({match = {class = "^(org\\.quickshell)$", title = "^(Files)$" }, border_size = 0})
-hl.window_rule({match = {class = "^(org\\.quickshell)$", title = "^(Files)$" }, float = true})
-hl.window_rule({match = {class = "^(org\\.quickshell)$", title = "^(Files)$" }, center = true})
+-- Files (universalos-files): tiled like any other app; the compositor clips at the panel's own radius and draws no border.
+hl.window_rule({match = {class = "^(universalos-files)$" }, rounding = 20, border_size = 0})
