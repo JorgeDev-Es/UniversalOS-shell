@@ -3,6 +3,7 @@ import UniversalOS.Libs.Services
 import UniversalOS.Libs
 import UniversalOS.Libs.Models
 import UniversalOS.Libs.Functions
+import UniversalOS.Native
 import QtQuick
 import Qt.labs.folderlistmodel
 import Quickshell
@@ -17,8 +18,6 @@ pragma ComponentBehavior: Bound
 Singleton {
     id: root
 
-    property string thumbgenScriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/thumbnails/thumbgen-venv.sh`
-    property string generateThumbnailsMagickScriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/thumbnails/generate-thumbnails-magick.sh`
     property alias directory: folderModel.folder
     readonly property string effectiveDirectory: FileUtils.trimFileProtocol(folderModel.folder.toString())
     // the folder Settings > Wallpaper shows and the rotation picks from (it was always ~/Pictures/Wallpapers here)
@@ -37,7 +36,8 @@ Singleton {
         return root.videoExtensions.some(ext => lower.endsWith(`.${ext}`));
     }
     property list<string> wallpapers: [] // List of absolute file paths (without file://)
-    readonly property bool thumbnailGenerationRunning: thumbgenProc.running
+    property bool thumbnailGenerationRunning: false
+    property string thumbnailGenerationDirectory: ""
     property real thumbnailGenerationProgress: 0
     property string previewPath: ""  // Set during arrow navigation; empty by default
     property string confirmedPath: ""  // Holds confirmed path until config catches up
@@ -337,40 +337,22 @@ Singleton {
     function generateThumbnail(size: string, directory = root.effectiveDirectory) {
         if (!["normal", "large", "x-large", "xx-large"].includes(size)) throw new Error("Invalid thumbnail size");
         const dir = FileUtils.trimFileProtocol(String(directory));
-        thumbgenProc.directory = dir
-        thumbgenProc.running = false
-        // argv, not a shell string: a folder name is user input and used to be pasted in bare.
-        thumbgenProc.command = [
-            "bash", "-c",
-            '"$1" --size "$4" --machine_progress -d "$3" || "$2" --size "$4" -d "$3"',
-            "thumbgen", root.thumbgenScriptPath, root.generateThumbnailsMagickScriptPath, dir, size,
-        ]
-        // console.log("[Wallpapers] Updating thumbnails with command ", thumbgenProc.command.join(" "))
-        root.thumbnailGenerationProgress = 0
-        thumbgenProc.running = true
+        root.thumbnailGenerationDirectory = dir;
+        root.thumbnailGenerationRunning = true;
+        root.thumbnailGenerationProgress = 0;
+        NativeImage.generateThumbnails(dir, size);
     }
-    Process {
-        id: thumbgenProc
-        property string directory
-        stdout: SplitParser {
-            onRead: data => {
-                // print("thumb gen proc:", data)
-                let match = data.match(/PROGRESS (\d+)\/(\d+)/)
-                if (match) {
-                    const completed = parseInt(match[1])
-                    const total = parseInt(match[2])
-                    root.thumbnailGenerationProgress = completed / total
-                }
-                match = data.match(/FILE (.+)/)
-                if (match) {
-                    const filePath = match[1]
-                    root.thumbnailGeneratedFile(filePath)
-                }
-            }
+    Connections {
+        target: NativeImage
+        function onThumbnailProgress(completed, total, filePath) {
+            if (total > 0)
+                root.thumbnailGenerationProgress = completed / total;
+            root.thumbnailGeneratedFile(filePath);
         }
-        onExited: (exitCode, exitStatus) => {
-            // print("[Wallpapers] Thumbnail generation completed with exit code", exitCode)
-            root.thumbnailGenerated(thumbgenProc.directory)
+        function onThumbnailBatchFinished(dirPath) {
+            if (dirPath !== root.thumbnailGenerationDirectory) return;
+            root.thumbnailGenerationRunning = false;
+            root.thumbnailGenerated(dirPath);
         }
     }
 

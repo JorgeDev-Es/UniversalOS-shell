@@ -9,6 +9,7 @@
 ////@ pragma Env QT_SCALE_FACTOR=1
 import UniversalOS.Libs
 import UniversalOS.Libs.Services
+import UniversalOS.Native
 import "services"
 import "panelFamilies"
 import QtQuick
@@ -29,11 +30,6 @@ ShellRoot {
     // process always does (Activity reads the items as a host).
     readonly property var trayHost: SystemTray.items
 
-    Process {
-        id: autostartProc
-        command: ["python3", `${Directories.scriptPath}/hyprland/autostart.py`]
-    }
-
     Connections {
         target: Config
         function onReadyChanged() {
@@ -45,7 +41,7 @@ ShellRoot {
             }
 
             if (Config.options.hyprland.autostartApps.enable && Config.options.hyprland.autostartApps.apps.length > 0) {
-                autostartProc.running = true;
+                NativeSystem.runAutostart(Directories.shellConfigPath, false);
             }
         }
     }

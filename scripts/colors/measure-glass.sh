@@ -13,10 +13,7 @@ wall=$(jq -r '.background.wallpaperPath // ""' "$config" 2>/dev/null)
 case "${wall##*.}" in mp4|webm|mkv|avi|mov) wall=$(jq -r '.background.thumbnailPath // ""' "$config" 2>/dev/null) ;; esac
 # a new account has no wallpaper yet: its first start picks dusk through switchwall.sh, which measures it
 [ -f "$wall" ] && [ -f "$generated/colors.json" ] || exit 0
-source "$SCRIPT_DIR/../venv.sh"
-activate_shell_venv || exit 1
-python3 "$SCRIPT_DIR/seethrough.py" "$wall" "$generated/colors.json" > /dev/null || exit 1
-deactivate
+"${UNIVERSALOS_BIN:-${TACIT_BIN:-/usr/lib/universalos/bin}}/universalos-native-tool" seethrough "$wall" "$generated/colors.json" > /dev/null || exit 1
 "$SCRIPT_DIR/applycolor.sh"
 hyprctl reload config-only > /dev/null 2>&1
 exit 0

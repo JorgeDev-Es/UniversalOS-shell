@@ -9,11 +9,12 @@ import qs
 import qs.services
 import UniversalOS.Libs.Services
 import UniversalOS.Libs
+import UniversalOS.Native
 
 /**
  * Global application menu service (macOS / KDE Plasma style).
  *
- * 1. Runs scripts/appmenu/registrar.py to own com.canonical.AppMenu.Registrar on the session D-Bus
+ * 1. Uses NativeAppMenu (in-process Qt6::DBus) to own com.canonical.AppMenu.Registrar on the session D-Bus
  *    and read real com.canonical.dbusmenu / org.gtk.Menus trees whenever the focused app exports them.
  * 2. When a Wayland app does not export a D-Bus menu (e.g. Chrome, native-Wayland Electron/Qt,
  *    terminals, or the empty desktop), provides a functional macOS-style menu bar (App, File, Edit,
@@ -478,7 +479,7 @@ Singleton {
             root.openMenuItems = root.submenuCache[String(item.id)] ?? item.children ?? [];
             root.openMenuId = item.id;
             if (!item.isBuiltin && root.protocol === "dbusmenu")
-                root.send({ cmd: "aboutToShow", id: item.id });
+                NativeAppMenu.aboutToShow(item.id);
             else if (item.isBuiltin)
                 root.loadKeybindingsForCurrentApp();
         }
@@ -519,36 +520,6 @@ Singleton {
 
     // Lazy per-app keybindings cache (read ONLY when opening a submenu; falls back to defaults on error)
     property var keybindingOverrides: ({})
-    property string loadingKeybindingsFor: ""
-
-    Process {
-        id: keybindingsProc
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const appKey = root.loadingKeybindingsFor;
-                if (!appKey)
-                    return;
-                let parsed = {};
-                const raw = text.trim();
-                if (raw.length > 0) {
-                    try {
-                        parsed = JSON.parse(raw);
-                    } catch (e) {
-                        parsed = {};
-                    }
-                }
-                const next = Object.assign({}, root.keybindingOverrides);
-                next[appKey] = parsed;
-                root.keybindingOverrides = next;
-                // Refresh currently open submenu if it belongs to this app
-                if (root.isOpen && root.customAppKey === appKey) {
-                    const current = root.allTopItems.find(it => it && it.id === root.openMenuId);
-                    if (current)
-                        root.openMenuItems = root.submenuCache[String(current.id)] ?? current.children ?? [];
-                }
-            }
-        }
-    }
 
     function loadKeybindingsForCurrentApp() {
         const appKey = root.customAppKey;
@@ -559,89 +530,42 @@ Singleton {
         if (filePath.length === 0)
             return;
         const fmt = String(entry.keybindings.format ?? "vscode").trim().toLowerCase();
-        root.loadingKeybindingsFor = appKey;
-        keybindingsProc.running = false;
-        keybindingsProc.command = [
-            "python3", "-c",
-            [
-                "import json, os, re, sys",
-                "path = os.path.expanduser(sys.argv[1])",
-                "fmt = sys.argv[2]",
-                "if not os.path.isfile(path): print('{}'); raise SystemExit(0)",
-                "try:",
-                "    raw = open(path, 'r', encoding='utf-8').read()",
-                "    raw = re.sub(r'//[^\\n]*', '', raw)",
-                "    raw = re.sub(r'/\\*.*?\\*/', '', raw, flags=re.S)",
-                "    raw = re.sub(r',(\\s*[}\\]])', r'\\1', raw)",
-                "    data = json.loads(raw)",
-                "except Exception:",
-                "    print('{}'); raise SystemExit(0)",
-                "mod_disp = {'ctrl': 'Ctrl', 'control': 'Ctrl', 'shift': 'Shift', 'alt': 'Alt', 'meta': 'Super', 'super': 'Super', 'cmd': 'Super'}",
-                "mod_wtype = {'ctrl': 'ctrl', 'control': 'ctrl', 'shift': 'shift', 'alt': 'alt', 'meta': 'logo', 'super': 'logo', 'cmd': 'logo'}",
-                "key_wtype = {'`': 'grave', '=': 'equal', '-': 'minus', '+': 'plus', '\\\\': 'backslash', ',': 'comma', '.': 'period', '/': 'slash', ';': 'semicolon', \"'\": 'apostrophe', '[': 'bracketleft', ']': 'bracketright', 'enter': 'Return', 'escape': 'Escape', 'esc': 'Escape', 'tab': 'Tab', 'space': 'space', 'backspace': 'BackSpace', 'delete': 'Delete', 'left': 'Left', 'right': 'Right', 'up': 'Up', 'down': 'Down', 'home': 'Home', 'end': 'End', 'pageup': 'Prior', 'pagedown': 'Next'}",
-                "def convert(combo):",
-                "    if not isinstance(combo, str) or not combo.strip(): return None",
-                "    parts = [p.strip() for p in combo.strip().split()[0].split('+') if p.strip()]",
-                "    if not parts: return None",
-                "    mods, key = [], parts[-1]",
-                "    for p in parts[:-1]:",
-                "        pl = p.lower()",
-                "        if pl in mod_wtype: mods.append(pl)",
-                "    disp = '+'.join([mod_disp[m] for m in mods] + [key.upper() if len(key) == 1 else key.capitalize()])",
-                "    args = []",
-                "    for m in mods: args += ['-M', mod_wtype[m]]",
-                "    kl = key.lower()",
-                "    args += ['-k', key_wtype.get(kl, kl if len(kl) == 1 else key)]",
-                "    for m in reversed(mods): args += ['-m', mod_wtype[m]]",
-                "    return {'shortcut': disp, 'wtype': args}",
-                "out = {}",
-                "if fmt == 'vscode' and isinstance(data, list):",
-                "    for row in data:",
-                "        if not isinstance(row, dict): continue",
-                "        cmd = str(row.get('command', '')).strip()",
-                "        key = str(row.get('key', '')).strip()",
-                "        if not cmd or cmd.startswith('-') or not key: continue",
-                "        c = convert(key)",
-                "        if c: out[cmd] = c",
-                "elif fmt == 'map' and isinstance(data, dict):",
-                "    for cmd, key in data.items():",
-                "        c = convert(str(key))",
-                "        if c: out[str(cmd)] = c",
-                "print(json.dumps(out))"
-            ].join("\n"),
-            filePath,
-            fmt
-        ];
-        keybindingsProc.running = true;
+        const parsed = NativeSystem.parseAppKeybindings(filePath, fmt) ?? {};
+        const next = Object.assign({}, root.keybindingOverrides);
+        next[appKey] = parsed;
+        root.keybindingOverrides = next;
+        // Refresh currently open submenu if it belongs to this app
+        if (root.isOpen && root.customAppKey === appKey) {
+            const current = root.allTopItems.find(it => it && it.id === root.openMenuId);
+            if (current)
+                root.openMenuItems = root.submenuCache[String(current.id)] ?? current.children ?? [];
+        }
     }
 
     // Optional user config loader (~/.config/illogical-impulse/global-menu.json)
-    Process {
-        id: configReadProc
-        command: ["python3", "-c", `import os,sys; p=sys.argv[1]; print(open(p,encoding='utf-8').read()) if os.path.isfile(p) else print('')`, Directories.globalMenuConfigPath]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const raw = text.trim();
-                if (raw.length === 0) {
-                    root.customConfig = null;
-                    return;
-                }
-                try {
-                    root.customConfig = JSON.parse(raw);
-                } catch (e) {
-                    console.warn("[GlobalMenu] Invalid JSON in global-menu.json:", e);
-                }
-            }
+    function loadConfig() {
+        const raw = NativeSystem.readTextFile(Directories.globalMenuConfigPath).trim();
+        if (raw.length === 0) {
+            root.customConfig = null;
+            return;
+        }
+        try {
+            root.customConfig = JSON.parse(raw);
+        } catch (e) {
+            console.warn("[GlobalMenu] Invalid JSON in global-menu.json:", e);
         }
     }
 
     Component.onCompleted: {
-        configReadProc.running = true;
+        root.loadConfig();
+        NativeAppMenu.enabled = root.enabled;
+        root.ready = NativeAppMenu.ready;
+        if (root.ready)
+            root.sendFocus();
     }
 
     function reloadConfig() {
-        configReadProc.running = false;
-        configReadProc.running = true;
+        root.loadConfig();
     }
 
     function editConfig() {
@@ -745,7 +669,7 @@ Singleton {
         root.openMenuItems = root.submenuCache[String(item.id)] ?? item.children ?? [];
         root.openMenuId = item.id;
         if (!item.isBuiltin && root.protocol === "dbusmenu")
-            root.send({ cmd: "aboutToShow", id: item.id });
+            NativeAppMenu.aboutToShow(item.id);
         else if (item.isBuiltin)
             root.loadKeybindingsForCurrentApp();
     }
@@ -800,31 +724,35 @@ Singleton {
         }
     }
 
-    // Daemon process
-    Process {
-        id: registrarProc
-        running: root.enabled
-        stdinEnabled: true
-        command: ["python3", Directories.appmenuRegistrarPath]
-
-        stdout: SplitParser {
-            onRead: line => root.handleEvent(line)
+    // In-process Qt6::DBus registrar (replaces registrar.py daemon)
+    Connections {
+        target: NativeAppMenu
+        function onReadyChanged() {
+            root.ready = NativeAppMenu.ready;
+            if (root.ready)
+                root.sendFocus();
         }
-
-        onExited: (code, status) => {
-            root.ready = false;
-            if (root.enabled)
-                restartTimer.restart();
+        function onMenuUpdated(pid, protocol, items) {
+            if (pid !== root.focusedPid && root.focusedPid !== 0)
+                return;
+            root.protocol = protocol ?? "none";
+            root.realTopItems = items ?? [];
+            root.submenuCache = ({});
+            if (root.isOpen && root.openMenuId >= 0) {
+                const current = root.realTopItems.find(it => it.id === root.openMenuId);
+                if (!current) {
+                    root.close();
+                } else if (current.children && current.children.length > 0) {
+                    root.openMenuItems = current.children;
+                }
+            }
         }
-    }
-
-    Timer {
-        id: restartTimer
-        interval: 2000
-        repeat: false
-        onTriggered: {
-            if (root.enabled && !registrarProc.running)
-                registrarProc.running = true;
+        function onSubmenuUpdated(id, items) {
+            const nextCache = Object.assign({}, root.submenuCache);
+            nextCache[String(id)] = items ?? [];
+            root.submenuCache = nextCache;
+            if (root.openMenuId === id)
+                root.openMenuItems = items ?? [];
         }
     }
 
@@ -840,6 +768,7 @@ Singleton {
     }
 
     onEnabledChanged: {
+        NativeAppMenu.enabled = root.enabled;
         if (!root.enabled) {
             root.close();
             root.realTopItems = [];
@@ -847,60 +776,10 @@ Singleton {
         }
     }
 
-    function send(obj) {
-        if (!registrarProc.running)
-            return;
-        registrarProc.write(JSON.stringify(obj) + "\n");
-    }
-
     function sendFocus() {
         if (!root.ready)
             return;
-        root.send({
-            cmd: "focus",
-            pid: root.focusedPid,
-            address: root.focusedAddress,
-            appClass: root.focusedClass
-        });
-    }
-
-    function handleEvent(line) {
-        const trimmed = line.trim();
-        if (trimmed.length === 0)
-            return;
-        let msg;
-        try {
-            msg = JSON.parse(trimmed);
-        } catch (e) {
-            return;
-        }
-
-        if (msg.ev === "ready") {
-            root.ready = true;
-            root.sendFocus();
-        } else if (msg.ev === "menu") {
-            if (msg.pid !== root.focusedPid && root.focusedPid !== 0)
-                return;
-            root.protocol = msg.protocol ?? "none";
-            root.realTopItems = msg.items ?? [];
-            root.submenuCache = ({});
-            if (root.isOpen && root.openMenuId >= 0) {
-                const current = root.realTopItems.find(it => it.id === root.openMenuId);
-                if (!current) {
-                    root.close();
-                } else if (current.children && current.children.length > 0) {
-                    root.openMenuItems = current.children;
-                }
-            }
-        } else if (msg.ev === "submenu") {
-            const id = msg.id;
-            const items = msg.items ?? [];
-            const nextCache = Object.assign({}, root.submenuCache);
-            nextCache[String(id)] = items;
-            root.submenuCache = nextCache;
-            if (root.openMenuId === id)
-                root.openMenuItems = items;
-        }
+        NativeAppMenu.setFocus(root.focusedPid, root.focusedAddress, root.focusedClass);
     }
 
     function openTopMenu(item, xPos, screen, width) {
@@ -926,7 +805,7 @@ Singleton {
         root.openMenuItems = root.submenuCache[String(item.id)] ?? item.children ?? [];
         root.openMenuId = item.id;
         if (!item.isBuiltin && root.protocol === "dbusmenu")
-            root.send({ cmd: "aboutToShow", id: item.id });
+            NativeAppMenu.aboutToShow(item.id);
         else if (item.isBuiltin)
             root.loadKeybindingsForCurrentApp();
     }
@@ -970,12 +849,12 @@ Singleton {
         root.openMenuItems = root.submenuCache[String(item.id)] ?? item.children ?? [];
         root.openMenuId = item.id;
         if (!item.isBuiltin && root.protocol === "dbusmenu")
-            root.send({ cmd: "aboutToShow", id: item.id });
+            NativeAppMenu.aboutToShow(item.id);
     }
 
     function requestSubmenu(itemId) {
         if (itemId >= 0 && root.protocol === "dbusmenu")
-            root.send({ cmd: "aboutToShow", id: itemId });
+            NativeAppMenu.aboutToShow(itemId);
     }
 
     function submenuItemsFor(item) {
@@ -1019,9 +898,9 @@ Singleton {
         }
 
         if (root.protocol === "dbusmenu") {
-            root.send({ cmd: "activate", id: item.id });
+            NativeAppMenu.activateDbusMenu(item.id);
         } else if (root.protocol === "gtk") {
-            root.send({ cmd: "activate", action: item.action ?? "", target: item.target ?? null });
+            NativeAppMenu.activateGtkAction(item.action ?? "", item.target ?? null);
         }
     }
 

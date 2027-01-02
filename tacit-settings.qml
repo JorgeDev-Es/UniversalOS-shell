@@ -22,6 +22,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell.Services.UPower
+import UniversalOS.Native
 import qs.services
 import UniversalOS.Libs.Services
 import UniversalOS.Libs
@@ -2882,9 +2883,10 @@ ApplicationWindow {
                     onPicked: value => {
                         acc.cursorSize = value;
                         const lines = value === 24 ? [] : [`hl.env("XCURSOR_SIZE", "${value}")`, `hl.env("HYPRCURSOR_SIZE", "${value}")`];
+                        NativeSystem.writeManagedBlock(`${Quickshell.env("HOME")}/.config/hypr/custom/variables.lua`, "cursor", lines);
                         Quickshell.execDetached(["bash", "-c",
-                            'theme=$(gsettings get org.gnome.desktop.interface cursor-theme | tr -d "\x27"); hyprctl setcursor "$theme" "$1" >/dev/null; gsettings set org.gnome.desktop.interface cursor-size "$1"; shift; python3 "$@"',
-                            "_", String(value), `${Directories.scriptPath}/settings/managed_block.py`, `${Quickshell.env("HOME")}/.config/hypr/custom/variables.lua`, "cursor"].concat(lines));
+                            'theme=$(gsettings get org.gnome.desktop.interface cursor-theme | tr -d "\x27"); hyprctl setcursor "$theme" "$1" >/dev/null; gsettings set org.gnome.desktop.interface cursor-size "$1"',
+                            "_", String(value)]);
                     }
                 }
             }
@@ -3669,33 +3671,24 @@ ApplicationWindow {
             id: ap
             spacing: 0
 
-            // default apps come from scripts/settings/default_apps.py, which reads the .desktop
-            // files and mimeapps.list and writes both
-            readonly property string defaultsScript: `${Directories.scriptPath}/settings/default_apps.py`
+            // default apps come from NativeSystem (GIO + .desktop files + variables.lua managed block)
             property var roles: ({})
-            Process {
-                id: listDefaults
-                running: true
-                command: ["python3", ap.defaultsScript, "list"]
-                stdout: StdioCollector {
-                    onStreamFinished: {
-                        try {
-                            ap.roles = JSON.parse(text);
-                        } catch (e) {}
-                    }
-                }
-            }
-            // Picks made while one is still applying wait here; running them together would race on the files.
+            property bool settingDefault: false
             property var queuedDefaults: []
-            Process {
-                id: setDefault
-                onExited: {
+            Component.onCompleted: NativeSystem.listDefaultApps()
+            Connections {
+                target: NativeSystem
+                function onDefaultAppsReady(result) {
+                    ap.roles = result ?? ({});
+                }
+                function onDefaultAppSet(role, desktopId, ok) {
                     if (ap.queuedDefaults.length > 0) {
-                        setDefault.command = ap.queuedDefaults[0];
+                        const next = ap.queuedDefaults[0];
                         ap.queuedDefaults = ap.queuedDefaults.slice(1);
-                        setDefault.running = true;
+                        NativeSystem.setDefaultApp(next.role, next.id);
                     } else {
-                        listDefaults.running = true;
+                        ap.settingDefault = false;
+                        NativeSystem.listDefaultApps();
                     }
                 }
             }
@@ -3766,12 +3759,12 @@ ApplicationWindow {
                                 if (o)
                                     Config.options.apps.terminal = o.exec;
                             }
-                            const cmd = ["python3", ap.defaultsScript, "set", da.modelData.role, value];
-                            if (setDefault.running) {
-                                ap.queuedDefaults = [...ap.queuedDefaults, cmd];
+                            const req = { role: da.modelData.role, id: value };
+                            if (ap.settingDefault) {
+                                ap.queuedDefaults = [...ap.queuedDefaults, req];
                             } else {
-                                setDefault.command = cmd;
-                                setDefault.running = true;
+                                ap.settingDefault = true;
+                                NativeSystem.setDefaultApp(req.role, req.id);
                             }
                         }
                     }

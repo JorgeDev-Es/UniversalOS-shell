@@ -7,6 +7,7 @@ import Quickshell.Io
 import Quickshell.Services.Mpris
 import UniversalOS.Libs
 import UniversalOS.Libs.Functions
+import UniversalOS.Native
 
 Singleton {
     id: root
@@ -28,7 +29,7 @@ Singleton {
             root.restartLyrics()
         } else {
             refetchTimer.stop()
-            lyricsProc.running = false
+            root.lyricsReqSeq++
         }
     }
 
@@ -80,39 +81,25 @@ Singleton {
         }
     }
 
-    Process {
-        id: lyricsProc
-        running: false
-        stdout: SplitParser {
-            onRead: data => {
-                const trimmed = data.trim()
-                if (trimmed === "not_found") { root.status = "not_found"; return }
-                if (trimmed === "no_info")   { root.status = "no_info";   return }
-
-                const parts = trimmed.split("§")
-                if (parts.length < 3) return
-                if (parts[parts.length - 1].trim() !== "ok") return
-
-                let lines = []
-                for (let i = 0; i < parts.length - 1; i += 2) {
-                    const t = parseFloat(parts[i])
-                    const txt = parts[i + 1] || ""
-                    if (!isNaN(t)) lines.push({ time: t, text: txt })
-                }
-
-                if (lines.length === 0) { root.status = "not_found"; return }
-
-                root.lyricsLines = lines
-                root.activeIndex = -1
-                root.slots = root.buildSlots(-1)
-                root.status = "ok"
+    property int lyricsReqSeq: 0
+    property string lyricsReqId: ""
+    Connections {
+        target: NativeSystem
+        function onLyricsReady(requestId, status, lines) {
+            if (requestId !== root.lyricsReqId) return
+            if (status !== "ok" || !Array.isArray(lines) || lines.length === 0) {
+                root.status = status === "no_info" ? "no_info" : "not_found"
+                return
             }
+            root.lyricsLines = lines
+            root.activeIndex = -1
+            root.slots = root.buildSlots(-1)
+            root.status = "ok"
         }
     }
 
     function restartLyrics() {
         if (!root.watched) return
-        lyricsProc.running = false
         root.lyricsLines = []
         root.activeIndex = -1
         root.slots = ["", "", "", "", "", "", ""]
@@ -124,11 +111,8 @@ Singleton {
 
         if (!title || !artist) { root.status = "no_info"; return }
 
-        lyricsProc.command = [
-            "python3",
-            `${Directories.scriptPath}/lyrics/lyrics.py`,
-            title, artist, String(Math.floor(duration))
-        ]
-        lyricsProc.running = true
+        root.lyricsReqSeq++
+        root.lyricsReqId = `lyr-${root.lyricsReqSeq}`
+        NativeSystem.fetchLyrics(root.lyricsReqId, title, artist, Math.floor(duration))
     }
 }

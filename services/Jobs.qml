@@ -7,6 +7,7 @@ import qs.services
 import UniversalOS.Libs.Services
 import UniversalOS.Libs
 import UniversalOS.Libs.Functions
+import UniversalOS.Native
 
 /**
  * What is happening right now, as one list: a browser download growing in ~/Downloads
@@ -15,7 +16,7 @@ import UniversalOS.Libs.Functions
  * Files' status line, the recap. A download knows its size and rate; a percent only when a
  * length is known, so none is shown for it.
  *
- * Files' operations run detached (scripts/files/job.sh, setsid) and report to
+ * Files' operations run detached (universalos-native-tool job, setsid) and report to
  * state/user/files/jobs/<id>.json; this watches those files. A job outlives the window, a
  * reload and a crash; whatever finished while nobody looked is still here on the next open.
  * Every finished job carries its undo; `undo(id)` runs it as a new job.
@@ -36,7 +37,6 @@ Singleton {
     }
     readonly property var activeJobs: root.running.filter(j => j.kind === "job")
     readonly property string jobsDir: FileUtils.trimFileProtocol(`${Directories.state}/user/files/jobs`)
-    readonly property string runner: Quickshell.shellPath("scripts/files/job.sh")
     signal jobFinished(var job)
 
     // ------------------------------------------------------------------ downloads
@@ -78,16 +78,14 @@ Singleton {
     readonly property var startedOp: ({})
     // start("copy", ["keep", "/dest", "/a", "/b"]) -> id
     function start(op, args) {
-        const id = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
-        // through bash, so a runner that lost its executable bit still runs
-        Quickshell.execDetached(["setsid", "-f", "bash", root.runner, id, op].concat(args));
+        const id = NativeFiles.startJob(root.jobsDir, op, args);
         root.startedHere[id] = true;
         root.startedOp[id] = op;
         root.watch(id);
         return id;
     }
     function cancel(id) {
-        Quickshell.execDetached(["touch", `${root.jobsDir}/${id}.cancel`]);
+        NativeFiles.cancelJob(root.jobsDir, id);
     }
     // The undo a finished job carries, run as a job of its own.
     function undo(id) {
@@ -204,12 +202,11 @@ Singleton {
     // On start: whatever the runner left behind - still running (a reload mid-copy), or done
     // while the shell was down. Reports older than a day are dropped. A report that says running
     // whose runner (the pid in it) is gone - a power cut, a SIGKILL - is turned into a failure.
-    Process {
-        id: sweep
-        running: true
-        command: ["bash", "-c", `d='${StringUtils.shellSingleQuoteEscape(root.jobsDir)}'; mkdir -p "$d"; find "$d" -name '*.json' -mtime +1 -delete; for f in "$d"/*.json; do [ -e "$f" ] || continue; p=$(jq -r 'select(.state == "running") | .pid // empty' "$f" 2>/dev/null); [ -n "$p" ] || continue; grep -qa 'job[.]sh' "/proc/$p/cmdline" 2>/dev/null && continue; jq -c '.state = "failed" | .error = "Files stopped before it finished" | .current = "" | .ended = (now * 1000 | floor)' "$f" > "$f.tmp" && mv -f "$f.tmp" "$f"; done; find "$d" -name '*.cancel' -mmin +60 -delete; ls -t "$d" | grep '\\.json$' | head -30 | sed 's/\\.json$//'`]
-        stdout: SplitParser {
-            onRead: line => { const id = line.trim(); if (id.length > 0) root.watch(id); }
+    Component.onCompleted: {
+        const ids = NativeFiles.sweepJobs(root.jobsDir);
+        for (const id of ids) {
+            if (id.length > 0)
+                root.watch(id);
         }
     }
 

@@ -385,7 +385,7 @@ switch() {
             measured=$(jq -r '.background.wallpaperPath // ""' "$SHELL_CONFIG_FILE" 2>/dev/null)
             is_video "$measured" && measured=$(jq -r '.background.thumbnailPath // ""' "$SHELL_CONFIG_FILE" 2>/dev/null)
         fi
-        [[ -f "$measured" ]] && python3 "$SCRIPT_DIR/seethrough.py" "$measured" "$colors_json_path" > /dev/null
+        [[ -f "$measured" ]] && "${UNIVERSALOS_BIN:-${TACIT_BIN:-/usr/lib/universalos/bin}}/universalos-native-tool" seethrough "$measured" "$colors_json_path" > /dev/null
     fi
     deactivate
 

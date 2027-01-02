@@ -8,6 +8,7 @@ import QtQuick.Pdf
 import UniversalOS.Libs
 import UniversalOS.Libs.Widgets
 import UniversalOS.Libs.Functions
+import UniversalOS.Native
 import "Info.js" as Info
 
 // The viewer's surface. One motion carries everything:
@@ -224,7 +225,7 @@ Item {
         landed = cur;     // after the resets: a PDF's reader reports its pages the moment it exists
         ensureProbe(entries[cur].path);     // first, so an idle probe starts on the landed file and not on cur-2
         for (let k = Math.max(0, cur - 2); k <= Math.min(entries.length - 1, cur + 2); k++) ensureProbe(entries[k].path);
-        if (kind === "audio") { peaksProc.command = ["python3", probeScript, "peaks", entry.path, "120"]; peaksProc.running = false; peaksProc.running = true; }
+        if (kind === "audio") { NativeProbe.probePeaks(entry.path, 120); }
         forceActiveFocus();
     }
 
@@ -410,7 +411,7 @@ Item {
     function needFallback(path) {
         if (fallback[path] !== undefined) return;
         const n = Object.assign({}, fallback); n[path] = []; fallback = n;
-        pagesComp.createObject(vw, { target: path });
+        NativeProbe.renderPdfPages(path, 60);
     }
     function pdfGoTo(p) { if (reader) reader.goTo(p, true); else pdfPage = p; if (!bare && !searchOpen) pdfPage = p; }
     function pdfGoToFraction(f) { if (reader) reader.scrollTo(f * reader.total - reader.head - reader.list.height * 0.4 + 8, false); }
@@ -499,10 +500,10 @@ Item {
         toast("Audio track " + (player.activeAudioTrack + 1) + " of " + n);
     }
 
-    // ---- what is known about each file: probe.py (EXIF, ffprobe, posters), the origins index
+    // ---- what is known about each file: NativeProbe (EXIF, FFmpeg, PDF), the origins index
     property var probed: ({})
     property var probeQueue: []
-    readonly property string probeScript: FileUtils.trimFileProtocol(Qt.resolvedUrl("../../scripts/viewer/probe.py"))
+    property bool probing: false
     function ensureProbe(path) {
         if (probed[path] !== undefined) return;
         const n = Object.assign({}, probed); n[path] = null; probed = n;
@@ -510,7 +511,7 @@ Item {
         pump();
     }
     function pump() {
-        if (probe.running || probeQueue.length === 0) return;
+        if (probing || probeQueue.length === 0) return;
         // the file landed on goes first; files the person has flicked past are dropped (and forgotten, so they probe again if revisited)
         const near = {};
         for (let k = Math.max(0, cur - 2); k <= Math.min(entries.length - 1, cur + 2); k++) near[entries[k].path] = true;
@@ -520,46 +521,30 @@ Item {
         if (q.length === 0) { probeQueue = []; return; }
         const here = entries[cur]?.path;
         const first = q.indexOf(here) >= 0 ? here : q[0];
-        probe.command = ["nice", "-n", "10", "python3", probeScript, "facts", first];
         probeQueue = q.filter(p => p !== first);
-        probe.running = true;
+        probing = true;
+        NativeProbe.probeFacts(first);
     }
-    Process {
-        id: probe
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const r = JSON.parse(text); const n = Object.assign({}, vw.probed); n[r.path] = r; vw.probed = n;
-                    // a video's shape comes only from the probe (turned by its rotation there); without this every
-                    // video was framed 16:9 and a vertical one sat in a landscape box over its own cropped poster
-                    if (r.w > 0 && r.h > 0 && vw.aspects[r.path] === undefined) vw.setAspectOf(r.path, r.w / r.h);
-                } catch (e) {}
+    Connections {
+        target: NativeProbe
+        function onFactsReady(path, r) {
+            vw.probing = false;
+            const n = Object.assign({}, vw.probed); n[path] = r ?? {}; vw.probed = n;
+            if (r && r.w > 0 && r.h > 0 && vw.aspects[path] === undefined)
+                vw.setAspectOf(path, r.w / r.h);
+            vw.pump();
+        }
+        function onPeaksReady(path, pk) {
+            if (vw.entries[vw.cur]?.path === path)
+                vw.peaks = pk ?? [];
+        }
+        function onPdfPagesReady(path, pages) {
+            if (Array.isArray(pages) && pages.length > 0) {
+                const n = Object.assign({}, vw.fallback); n[path] = pages; vw.fallback = n;
+            } else {
+                const n = Object.assign({}, vw.fallbackFailed); n[path] = true; vw.fallbackFailed = n;
             }
         }
-        onExited: vw.pump()
-    }
-    Process {
-        id: peaksProc
-        stdout: StdioCollector { onStreamFinished: { try { vw.peaks = JSON.parse(text).peaks ?? []; } catch (e) {} } }
-    }
-    // one Process per path: documents that fail together each keep their own command and result
-    Component {
-      id: pagesComp
-      Process {
-        id: pagesProc
-        property string target: ""
-        command: ["python3", vw.probeScript, "pages", target, "60"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let pages = [];
-                try { pages = JSON.parse(text).pages.map(p => "file://" + p); } catch (e) {}
-                if (pages.length > 0) { const n = Object.assign({}, vw.fallback); n[pagesProc.target] = pages; vw.fallback = n; }
-                else { const n = Object.assign({}, vw.fallbackFailed); n[pagesProc.target] = true; vw.fallbackFailed = n; }
-                pagesProc.destroy();
-            }
-        }
-      }
     }
     function metaOf(path) { return probed[path] ?? null; }
     function thumbOf(path) { const t = probed[path]?.thumb; return t ? "file://" + t : ""; }

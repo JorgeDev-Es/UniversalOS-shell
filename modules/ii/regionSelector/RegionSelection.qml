@@ -3,6 +3,7 @@ import UniversalOS.Libs
 import qs.modules.common.utils
 import UniversalOS.Libs.Functions
 import UniversalOS.Libs.Widgets
+import UniversalOS.Native
 import qs.modules.tacit.capture
 import qs.services
 import UniversalOS.Libs.Services
@@ -270,7 +271,18 @@ PanelWindow {
         screenshotDir: root.screenshotDir
         screenshotPath: root.screenshotPath
         onExited: (exitCode, exitStatus) => {
-            if (root.enableContentRegions) imageDetectionProcess.running = true;
+            if (root.enableContentRegions) {
+                root.regionDetectSeq++;
+                root.regionDetectReqId = `reg-${root.regionDetectSeq}`;
+                NativeImage.findRegions(
+                    root.regionDetectReqId,
+                    FileUtils.trimFileProtocol(root.screenshotPath),
+                    200, 100,
+                    Math.round(root.screen.width * root.monitorScale * root.falsePositivePreventionRatio),
+                    Math.round(root.screen.height * root.monitorScale * root.falsePositivePreventionRatio),
+                    0.25
+                );
+            }
             root.preparationDone = !checkRecordingProc.running;
         }
     }
@@ -324,32 +336,17 @@ PanelWindow {
         }
     }
 
-    Process {
-        id: imageDetectionProcess
-        command: ["bash", "-c", `${Directories.scriptPath}/images/find-regions-venv.sh ` 
-            + `--hyprctl ` 
-            + `--image '${StringUtils.shellSingleQuoteEscape(root.screenshotPath)}' ` 
-            + `--max-width ${Math.round(root.screen.width * root.monitorScale * root.falsePositivePreventionRatio)} ` 
-            + `--max-height ${Math.round(root.screen.height * root.monitorScale * root.falsePositivePreventionRatio)} `]
-        stdout: StdioCollector {
-            id: imageDimensionCollector
-            onStreamFinished: {
-                // The script measures the grim capture, so its boxes are in device pixels while
-                // everything drawn here is logical. A finder that failed (OpenCV without its contrib part, as
-                // installs had until 2026-10-29) prints no list: no picture regions then, the rest works.
-                let found = [];
-                try { found = JSON.parse(imageDimensionCollector.text); } catch (e) { return; }
-                const detected = found.map(region => {
-                    return {
-                        at: [region.at[0] / root.monitorScale, region.at[1] / root.monitorScale],
-                        size: [region.size[0] / root.monitorScale, region.size[1] / root.monitorScale],
-                    }
-                });
-                root.imageRegions = RegionFunctions.filterImageRegions(
-                    detected,
-                    root.windowRegions
-                );
-            }
+    property int regionDetectSeq: 0
+    property string regionDetectReqId: ""
+    Connections {
+        target: NativeImage
+        function onRegionsReady(requestId, found) {
+            if (requestId !== root.regionDetectReqId || !Array.isArray(found)) return;
+            const detected = found.map(region => ({
+                at: [region.at[0] / root.monitorScale, region.at[1] / root.monitorScale],
+                size: [region.size[0] / root.monitorScale, region.size[1] / root.monitorScale],
+            }));
+            root.imageRegions = RegionFunctions.filterImageRegions(detected, root.windowRegions);
         }
     }
 

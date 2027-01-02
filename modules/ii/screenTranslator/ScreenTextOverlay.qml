@@ -13,6 +13,7 @@ import qs.modules.common.utils
 import UniversalOS.Libs.Widgets
 import qs.services
 import UniversalOS.Libs.Services
+import UniversalOS.Native
 
 Item {
     id: root
@@ -21,8 +22,6 @@ Item {
     property color overlayColor: "#BB000000"
     property color textColor: "white"
     required property string screenshotPath
-
-    readonly property string textColorDetectionScriptPath: Quickshell.shellPath("scripts/images/text-color-venv.sh")
 
     property bool loading: true
     property var visionParagraphs: []
@@ -297,22 +296,32 @@ Item {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
 
-        Loader {
-            active: ti.visible
-            sourceComponent: MultiTurnProcess {
-                Component.onCompleted: {
-                    runSequence([ //
-                        [ //
-                            "bash", "-c", //
-                            `magick ${StringUtils.shellSingleQuoteEscape(root.screenshotPath)} +repage -crop ${StringUtils.shellSingleQuoteEscape(ti.unscaledWidth)}x${StringUtils.shellSingleQuoteEscape(ti.unscaledHeight)}+${StringUtils.shellSingleQuoteEscape(ti.unscaledX)}+${StringUtils.shellSingleQuoteEscape(ti.unscaledY)} png:- | ${root.textColorDetectionScriptPath}`
-                        ],
-                        (out => {
-                            var colorData = JSON.parse(out);
-                            ti.color = ColorUtils.transparentize(colorData.background, 0.4);
-                            tiText.color = colorData.text;
-                        })
-                    ]);
-                }
+        property int colorReqSeq: 0
+        property string colorReqId: ""
+        onVisibleChanged: {
+            if (ti.visible) {
+                ti.colorReqSeq++;
+                ti.colorReqId = `txt-${ti.colorReqSeq}-${ti.unscaledX}-${ti.unscaledY}`;
+                NativeImage.detectTextColors(ti.colorReqId, FileUtils.trimFileProtocol(root.screenshotPath),
+                    Math.round(ti.unscaledX), Math.round(ti.unscaledY),
+                    Math.round(ti.unscaledWidth), Math.round(ti.unscaledHeight));
+            }
+        }
+        Component.onCompleted: {
+            if (ti.visible) {
+                ti.colorReqSeq++;
+                ti.colorReqId = `txt-${ti.colorReqSeq}-${ti.unscaledX}-${ti.unscaledY}`;
+                NativeImage.detectTextColors(ti.colorReqId, FileUtils.trimFileProtocol(root.screenshotPath),
+                    Math.round(ti.unscaledX), Math.round(ti.unscaledY),
+                    Math.round(ti.unscaledWidth), Math.round(ti.unscaledHeight));
+            }
+        }
+        Connections {
+            target: NativeImage
+            function onTextColorsReady(requestId, bgHex, textHex) {
+                if (requestId !== ti.colorReqId) return;
+                ti.color = ColorUtils.transparentize(bgHex, 0.4);
+                tiText.color = textHex;
             }
         }
 

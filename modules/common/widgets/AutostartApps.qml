@@ -10,6 +10,7 @@ import UniversalOS.Libs
 import UniversalOS.Libs.Widgets
 import UniversalOS.Libs.Functions
 import UniversalOS.Libs.Models
+import UniversalOS.Native
 
 ColumnLayout {
     id: root
@@ -70,7 +71,7 @@ ColumnLayout {
             colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
             colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
             onClicked: {
-                Quickshell.execDetached(["python3", `${Directories.scriptPath}/hyprland/autostart.py`])
+                NativeSystem.runAutostart(Directories.shellConfigPath, true)
             }
             contentItem: MaterialSymbol {
                 anchors.centerIn: parent
