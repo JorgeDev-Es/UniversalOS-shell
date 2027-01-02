@@ -121,7 +121,9 @@ while :; do
     start=$SECONDS
     # -n: exit at once if an instance of this config is somehow still up, rather than run two
     # (the second one is invisible but takes every ipc call that arrives while both live).
-    QSG_RHI_BACKEND=vulkan QSG_INFO=1 qs -n -p "$UNIVERSALOS_SHELL" >> "$LOG" 2>&1 &
+    # Default to Vulkan RHI to avoid a SIGSEGV in libnvidia-eglcore.so during QRhi::endFrame()
+    # when windows close or exit fullscreen on OpenGL/EGL; still allow overriding QSG_RHI_BACKEND.
+    QSG_RHI_BACKEND="${QSG_RHI_BACKEND:-vulkan}" QSG_INFO=1 qs -n -p "$UNIVERSALOS_SHELL" >> "$LOG" 2>&1 &
     child=$!
     wait "$child"
     rc=$?
